@@ -26,7 +26,7 @@ function Dialog({ title, onClose, side, children }: {
 
 function MetadataFields({ initial, allowRestriction = true }: { initial?: Metadata; allowRestriction?: boolean }) {
   return <>
-    <label>Title<input name="title" maxLength={160} defaultValue={initial?.title} required /></label>
+    <label>Title<input name="title" placeholder="e.g. Quarterly report" maxLength={160} defaultValue={initial?.title} required /></label>
     <label>Tags<input name="tags" maxLength={400} placeholder="Separate tags with commas" defaultValue={initial?.tags} /></label>
     <label className="checkbox"><input name="restricted" type="checkbox" defaultChecked={initial?.restricted}
       disabled={!allowRestriction} />Restrict access to invited accounts</label>
@@ -59,7 +59,7 @@ export function UploadDialog({ token, onClose, onCreated }: {
       {error && <p className="error" role="alert">{error}</p>}
       <MetadataFields />
       <label>File<input type="file" name="file" accept={accept} required />
-        <small>PDF, DOCX, TXT, MD, CSV, JSON, PNG or JPG up to 10 MB.</small></label>
+        <small>PDF, DOCX, TXT, MD, CSV, JSON, PNG or JPG up to 10 MB. Files are scanned before storage.</small></label>
       <button className="primary" disabled={busy}><Plus />{busy ? 'Uploading…' : 'Upload'}</button>
     </form>
   </Dialog>;
