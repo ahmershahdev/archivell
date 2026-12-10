@@ -52,7 +52,7 @@ Choose **My account** in the workspace header to change your username or passwor
 
 Use **Deactivate my account** to close your account. Admins can also deactivate another account from **Accounts** by confirming the username and entering their own current password. Deactivation removes sign-in, sessions, and individual grants. Document and audit records remain associated with the account. A deactivated username stays reserved, and the last active admin cannot be deactivated.
 
-Usernames are trimmed, normalized to lowercase, and checked for uniqueness in PostgreSQL. A duplicate returns HTTP 409. Documents, permissions, and audit records reference the underlying account identity, so changing a username preserves ownership and access.
+Usernames are trimmed, normalized to lowercase, and checked for uniqueness in PostgreSQL. A duplicate or retired username returns HTTP 409. Documents, permissions, and audit records reference the underlying account identity, so changing a username preserves ownership and access.
 
 The application starts with an empty library. The Docker volume preserves files and history across restarts. Run `docker compose down` to stop the local stack. To start with a custom admin on a fresh database, set `DMS_DEMO=false`, choose a database password and signing secret of at least 32 bytes, and set `DMS_ADMIN_PASSWORD` in `.env`.
 

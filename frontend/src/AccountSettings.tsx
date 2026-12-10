@@ -48,7 +48,7 @@ export function DeactivateAccount({ token, username, self, onDone, onCancel }: {
     <p className="muted">This removes sign-in and access, ends active sessions, and preserves document and audit records.</p>
     <form className="stack settings-form" onSubmit={submit}>
       {error && <p className="error" role="alert">{error}</p>}
-      <label>Type {username} to confirm<input name="confirmation" autoComplete="off" required maxLength={80} /></label>
+      <label>Type {username} to confirm<input name="confirmation" autoComplete="off" required maxLength={80} autoFocus /></label>
       <PasswordInput label={self ? 'Current password' : 'Your admin password'} name="currentPassword"
         autoComplete="current-password" placeholder="Enter your password" />
       <div className="panel-actions">

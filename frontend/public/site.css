@@ -33,10 +33,10 @@ button.site-button { font: inherit; cursor: pointer; }
 .secondary-link:hover { color: #fff; }
 .site-hero { min-height: min(680px, 80vh); display: grid; grid-template-columns: 1.02fr 1fr; align-items: center; overflow: hidden; max-width: 1440px; margin: auto; padding: 40px var(--gutter) 55px; gap: clamp(12px, 3vw, 40px); border-block: 1px solid var(--line); background: radial-gradient(ellipse at 87% 23%, #e7dcef 0%, transparent 49%), var(--paper); }
 .site-intro { position: relative; z-index: 1; }
-.site-hero h1 { font-size: clamp(4rem, 8.7vw, 8.4rem); margin: 18px 0 24px; }
+.site-hero h1 { font-size: clamp(3.4rem, 6.7vw, 6.4rem); margin: 18px 0 24px; }
 .site-hero h1 em { display: block; color: var(--plum); font-weight: inherit; }
 .site-hero p { max-width: 39ch; color: var(--muted); font-size: clamp(1rem, 2vw, 1.18rem); line-height: 1.5; }
-.site-hero .site-label { font-size: .8rem; letter-spacing: .105em; text-transform: uppercase; color: var(--plum); font-weight: 660; }
+.site-hero .site-label { max-width: none; font-size: .8rem; letter-spacing: .105em; text-transform: uppercase; color: var(--plum); font-weight: 660; }
 .site-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 15px 22px; margin-top: 26px; }
 .site-actions > a:last-child { font-size: .9rem; font-weight: 630; text-decoration: none; }
 .site-actions > a:last-child:hover { text-decoration: underline; }
