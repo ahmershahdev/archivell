@@ -46,6 +46,46 @@ def login(username, password):
     return call("/api/auth/login", "POST", payload={"username": username, "password": password})["token"]
 
 
+def verify_approvals(admin, editor, viewer):
+    label = "review" + uuid4().hex
+    fields = {"title": "Approval test", "tags": label, "requiresApproval": "true"}
+    document = call("/api/documents", "POST", editor, fields, ("original.txt", b"First release"), expected=201)
+    path = "/api/documents/" + document["id"]
+    try:
+        submission = label.encode()
+        assert call(path + "/versions", "POST", editor, upload=("draft.txt", submission), expected=201)["currentVersion"] == 1
+        assert call(path, token=editor)["revisions"][0]["status"] == "PENDING"
+        assert [r["version"] for r in call(path, token=viewer)["revisions"]] == [1]
+        call(path + "/versions/2/download", token=viewer, expected=404)
+        search = "/api/documents?" + urlencode({"q": label + " unpublishedword"})
+        assert not call(search, token=viewer)["items"]
+        call(path + "/versions", "POST", editor, upload=("second-draft.txt", b"No concurrent draft"), expected=409)
+        call("/api/documents/review-queue", token=editor, expected=403)
+        pending = call("/api/documents/review-queue", token=admin)
+        assert any(row["documentId"] == document["id"] and row["version"] == 2 for row in pending)
+        review = path + "/versions/2/review"
+        call(review, "POST", viewer, {"decision": "APPROVE"}, expected=403)
+        call(review, "POST", admin, {"decision": "REQUEST_CHANGES"}, expected=400)
+        call(review, "POST", admin, {"decision": "REQUEST_CHANGES", "note": "Add the project scope"})
+        changed = call(path, token=editor)["revisions"][0]
+        assert changed["status"] == "CHANGES_REQUESTED" and changed["reviewNote"] == "Add the project scope"
+        call(review, "POST", admin, {"decision": "APPROVE"}, expected=409)
+
+        clean = label.encode() + b" unpublishedword"
+        call(path + "/versions", "POST", editor, upload=("revised.txt", clean), expected=201)
+        assert not call(search, token=viewer)["items"]
+        assert call(path + "/versions/3/review", "POST", admin, {"decision": "APPROVE"})["currentVersion"] == 3
+        assert [r["version"] for r in call(path, token=viewer)["revisions"]] == [3, 1]
+        assert call(path + "/versions/3/download", token=viewer) == clean
+        assert call(search, token=viewer)["items"][0]["id"] == document["id"]
+        call(path + "/versions/1/restore", "POST", admin, expected=201)
+        call(path + "/versions/4/review", "POST", admin, {"decision": "APPROVE"}, expected=403)
+        actions = {event["action"] for event in call("/api/audit", token=admin) if event["documentId"] == document["id"]}
+        assert {"SUBMIT_VERSION", "REQUEST_CHANGES", "APPROVE_VERSION"} <= actions
+    finally:
+        call(path, "DELETE", editor, expected=204)
+
+
 def main():
     assert call("/api/health")["status"] == "ok"
     assert call("/v3/api-docs")["openapi"].startswith("3.0")
@@ -88,6 +128,7 @@ def main():
         events = call("/api/audit", token=admin)
         actions = {event["action"] for event in events if event["documentId"] == doc["id"]}
         assert {"UPLOAD", "ADD_VERSION", "RESTORE", "GRANT_ACCESS", "REVOKE_ACCESS", "DOWNLOAD"} <= actions
+        verify_approvals(admin, editor, viewer)
     finally:
         call(path, "DELETE", editor, expected=204)
         call(path, token=editor, expected=404)
