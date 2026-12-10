@@ -1,12 +1,12 @@
-# HITMS Document Library
+# Archivell
 
-Software Construction and Development course project for the Hyderabad Institute for Technology and Management Sciences. The system stores documents, controls access, and keeps a history of revisions and activity.
+Archivell combines **archive** and **vellum**. It is a self-hosted document management system with access control, version history, search, and audit logging. It began as a Software Construction and Development project at the Hyderabad Institute for Technology and Management Sciences.
 
 | Layer | Technology |
 | --- | --- |
 | Browser and gateway | React, TypeScript, Vite, Nginx |
 | Application API | Java 21, Spring Boot 3, Spring Security, Spring Data JPA, Maven |
-| File processor | Python 3.12, FastAPI |
+| File processor | Python 3.12, FastAPI, ClamAV |
 | Data and file storage | PostgreSQL 17, Flyway |
 | API reference | OpenAPI 3.0 and Swagger UI |
 
@@ -19,7 +19,7 @@ docker compose up --build -d
 docker compose ps
 ```
 
-Once [the API health endpoint](http://localhost:8080/api/health) returns `{"status":"ok"}`, open [the document library](http://localhost:8080). If port 8080 is busy, copy `.env.example` to `.env` and set `DMS_PORT` to an available port. You can also open [Swagger UI](http://localhost:8080/swagger-ui/index.html) and use the access token returned by `POST /api/auth/login` in the Authorize dialog.
+Once [the API health endpoint](http://localhost:8080/api/health) returns `{"status":"ok"}`, open [the Archivell workspace](http://localhost:8080/workspace/). The first ClamAV startup may take several minutes for signature initialization. Uploads return a retryable error during that time. If port 8080 is busy, copy `.env.example` to `.env` and set `DMS_PORT` to an available port. [Swagger UI](http://localhost:8080/swagger-ui/index.html) accepts the access token returned by `POST /api/auth/login`.
 
 | Username | Demo password | Permissions |
 | --- | --- | --- |
@@ -47,4 +47,8 @@ The application starts with an empty library. The Docker volume preserves files 
 
 The PostgreSQL file store keeps files, revisions, and audit events in the same transaction. A restore adds a revision, and concurrent writes obtain sequential numbers through a row lock. Uploads and downloads verify SHA-256. The audit observer writes events in the same transaction as the changes it records.
 
-Uploads are limited to 10 MB. The system extracts text from UTF-8 TXT, MD, CSV, JSON, text-based PDF and DOCX. Search uses the current version, up to the first 50 PDF pages and 100,000 extracted characters per document. PNG, JPEG, and scanned PDFs are searchable by metadata. The demo runs on localhost. A production-scale search latency target and deployment were outside this local verification.
+Uploads are limited to 10 MB. ClamAV screens files before type-specific validation and parsing. A detection, scan error, malformed file, or scanner outage stops the upload before document or revision storage. Keep the scanner available and its signature volume up to date. The processor extracts text from UTF-8 TXT, MD, CSV, JSON, text-based PDF and DOCX. Search uses the current version, up to the first 50 PDF pages and 100,000 extracted characters per document. PNG, JPEG, and scanned PDFs are searchable by metadata.
+
+## Public discovery
+
+For a public HTTPS deployment, set `ARCHIVELL_SITE_URL` to its real origin before building. The value is used for the canonical URL, social preview, JSON-LD, sitemap and documentation links. The default localhost build requests no indexing. Only the public product page belongs in the sitemap. Workspace, API, and Swagger responses carry a noindex header. Use TLS and `DMS_DEMO=false` with deployment-specific credentials for an internet-facing deployment.

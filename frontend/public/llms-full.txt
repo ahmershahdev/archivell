@@ -1,0 +1,15 @@
+# Archivell
+
+Archivell is a self-hosted web application for managing team documents. Its name combines archive and vellum, a writing material associated with preserving records.
+
+## Document workflow
+
+Editors and admins can upload files, add revision files, and restore previous revisions. Restoration creates a new revision and keeps the earlier history. File hashes are verified on upload and download. The service scans uploads and rejects flagged files, unsupported file types, corrupt file data, and uploads submitted while the scanner is unavailable.
+
+## Permissions and discovery
+
+Admins manage accounts and can inspect the audit trail. Editors update documents according to their access. Viewers can read and download accessible documents. Restricted documents are shared through explicit account grants. Search filters include tags, owner, format, and uploaded date. Content search covers the latest accessible version. Images and scanned PDFs are searchable by metadata.
+
+## Architecture
+
+The browser workspace uses React and TypeScript. The Java 21 Spring Boot API applies access rules, transactions, and versioning. A Python FastAPI processor validates and inspects files. ClamAV screens uploads. PostgreSQL stores metadata, files, revisions, and audit entries. Nginx serves the public page and proxies the API.

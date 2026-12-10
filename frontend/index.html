@@ -3,11 +3,59 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#102820" />
-    <title>Document Library | HITMS</title>
+    <meta name="theme-color" content="#191229" />
+    <title>Archivell | Document management with version history</title>
+    <meta name="description" content="Archivell is a self-hosted document management system for searching files, restoring revisions, controlling access, and reviewing activity." />
+    <meta name="robots" content="%%ARCHIVELL_ROBOTS%%" />
+    <link rel="canonical" href="%%ARCHIVELL_ORIGIN%%/" />
+    <link rel="icon" href="/archivell.svg" type="image/svg+xml" />
+    <link rel="alternate" href="/llms.txt" type="text/plain" title="Archivell documentation index" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Archivell" />
+    <meta property="og:title" content="Archivell | Document management with version history" />
+    <meta property="og:description" content="Work with the right revision. Search files, manage permissions, and restore earlier versions." />
+    <meta property="og:url" content="%%ARCHIVELL_ORIGIN%%/" />
+    <meta property="og:image" content="%%ARCHIVELL_ORIGIN%%/archivell-social.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Archivell document management with version history" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Archivell | Document management with version history" />
+    <meta name="twitter:description" content="Search files, manage permissions, and restore earlier versions." />
+    <meta name="twitter:image" content="%%ARCHIVELL_ORIGIN%%/archivell-social.png" />
+    <meta name="twitter:image:alt" content="Archivell document management with version history" />
+    <link rel="stylesheet" href="/site.css" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","@id":"%%ARCHIVELL_ORIGIN%%/#archivell","name":"Archivell","url":"%%ARCHIVELL_ORIGIN%%/","description":"A self-hosted document management system with revision history, role-based access, search, and audit records.","applicationCategory":"BusinessApplication","operatingSystem":"Web","image":"%%ARCHIVELL_ORIGIN%%/archivell-social.png","featureList":["Revision history and restoration","Document access controls","Content and metadata search","File screening","Activity log"]}</script>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <header class="site-header">
+      <a class="site-brand" href="/"><img src="/archivell.svg" width="40" height="40" alt="" />Archivell</a>
+      <nav aria-label="Main"><a href="#features">Features</a><a class="site-button secondary-link" href="/workspace/">Sign in</a></nav>
+    </header>
+    <main>
+      <section class="site-hero">
+        <div>
+          <p class="site-label">Self-hosted document management</p>
+          <h1>Work with the<br />right revision.</h1>
+          <p>Archivell gives your team one place to search documents, control access, and restore earlier versions.</p>
+          <a class="site-button" href="/workspace/">Open workspace <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="site-preview" aria-hidden="true">
+          <div class="preview-head"><img src="/archivell.svg" alt="" width="32" height="32" /><strong>Project brief</strong><span>Version history</span></div>
+          <div class="preview-row"><strong>Version 03</strong><span class="preview-current">Current</span></div>
+          <div class="preview-row"><strong>Version 02</strong><span>Previous revision</span></div>
+          <div class="preview-row"><strong>Version 01</strong><span>Original upload</span></div>
+        </div>
+      </section>
+      <section class="site-features" id="features" aria-labelledby="features-title">
+        <h2 id="features-title">Built for document workflows</h2>
+        <div class="site-grid">
+          <article><h3>Version history</h3><p>Review earlier copies and restore a revision while keeping the full history.</p></article>
+          <article><h3>Document access</h3><p>Give admins, editors, and viewers the permissions they need, with grants for restricted files.</p></article>
+          <article><h3>Search and activity</h3><p>Find files by content or metadata and review document activity in the audit trail.</p></article>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer"><strong>Archivell</strong><a href="/llms-full.txt">Product documentation</a></footer>
   </body>
 </html>
