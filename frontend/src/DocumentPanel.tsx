@@ -64,8 +64,10 @@ export function UploadDialog({ token, onClose, onCreated }: {
     <form className="stack dialog-content" onSubmit={submit}>
       {error && <p className="error" role="alert">{error}</p>}
       <MetadataFields showApproval />
-      <label>File<input type="file" name="file" accept={accept} required />
-        <small>PDF, DOCX, TXT, MD, CSV, JSON, PNG or JPG up to 10 MB. Files are scanned before storage.</small></label>
+      <div className="file-field">
+        <label>File<input type="file" name="file" accept={accept} aria-describedby="upload-file-help" required /></label>
+        <small id="upload-file-help">PDF, DOCX, TXT, MD, CSV, JSON, PNG or JPG up to 10 MB. Files are scanned before storage.</small>
+      </div>
       <button className="primary" disabled={busy}><Plus />{busy ? 'Uploading…' : 'Upload'}</button>
     </form>
   </Dialog>;
