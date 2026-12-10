@@ -52,7 +52,7 @@ export function DeactivateAccount({ token, username, self, onDone, onCancel }: {
       <PasswordInput label={self ? 'Current password' : 'Your admin password'} name="currentPassword"
         autoComplete="current-password" placeholder="Enter your password" />
       <div className="panel-actions">
-        <button className="danger" disabled={pending}>Deactivate account</button>
+        <button className="danger" type="submit" disabled={pending}>Deactivate account</button>
         <button className="secondary" type="button" onClick={onCancel} disabled={pending}>Cancel</button>
       </div>
     </form>
@@ -96,13 +96,13 @@ export function AccountSettings({ session, onEndSession }: { session: Session; o
         <PasswordInput label="New password" name="newPassword" autoComplete="new-password" placeholder="Leave blank to keep it" minLength={10} required={false} />
         <PasswordInput label="Confirm new password" name="confirmPassword" autoComplete="new-password" placeholder="Repeat the new password" minLength={10} required={false} />
         <PasswordInput label="Current password" name="currentPassword" autoComplete="current-password" placeholder="Confirm your identity" />
-        <button className="primary" disabled={pending}>Save and sign out</button>
+        <button className="primary" type="submit" disabled={pending}>Save and sign out</button>
       </form>
     </section>
     {deactivate ? <DeactivateAccount token={session.token} self username={session.account.username}
       onDone={() => onEndSession('Your account has been deactivated.')} onCancel={() => setDeactivate(false)} />
       : <section className="surface inset stack"><h2>Account removal</h2>
-        <button className="secondary danger-text" onClick={() => setDeactivate(true)}>Deactivate my account</button>
+        <button className="secondary danger-text" type="button" onClick={() => setDeactivate(true)}>Deactivate my account</button>
       </section>}
   </>;
 }
