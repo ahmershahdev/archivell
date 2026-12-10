@@ -1,0 +1,43 @@
+name: Publish container packages
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: api
+            context: backend
+          - package: processor
+            context: processor
+          - package: web
+            context: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Publish tagged image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          COMPONENT: ${{ matrix.package }}
+          CONTEXT: ${{ matrix.context }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          registry="ghcr.io/${GITHUB_REPOSITORY,,}-$COMPONENT"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build "$CONTEXT" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$RELEASE_TAG" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "$registry:$RELEASE_TAG" --tag "$registry:latest"
+          docker push "$registry:$RELEASE_TAG"
+          docker push "$registry:latest"
