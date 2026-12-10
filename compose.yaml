@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: dms
+      POSTGRES_USER: dms
+      POSTGRES_PASSWORD: ${DMS_DB_PASSWORD:-dms-local}
+    volumes:
+      - documents:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dms -d dms"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  processor:
+    build: ./processor
+  api:
+    build: ./backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/dms
+      SPRING_DATASOURCE_PASSWORD: ${DMS_DB_PASSWORD:-dms-local}
+      DMS_PROCESSOR_URL: http://processor:8000
+      DMS_JWT_SECRET: ${DMS_JWT_SECRET:-local-dms-demo-signing-key-change-before-deployment}
+      DMS_DEMO: ${DMS_DEMO:-true}
+      DMS_ADMIN_PASSWORD: ${DMS_ADMIN_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      processor:
+        condition: service_started
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${DMS_PORT:-8080}:80"
+    depends_on:
+      - api
+volumes:
+  documents:
