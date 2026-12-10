@@ -27,7 +27,7 @@ jobs:
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | select(.filename | test("(^|/)package-lock\\.json$|\\.(png|jpg|jpeg|ico|webp|pdf)$";"i") | not) | .changes' > "$RUNNER_TEMP/pr-lines.txt"
           awk '{ total += $1 } END { print total+0 " changed lines"; exit(total > 450) }' "$RUNNER_TEMP/pr-lines.txt"
   build-and-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

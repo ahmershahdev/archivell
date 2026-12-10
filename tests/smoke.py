@@ -127,7 +127,7 @@ def verify_accounts(admin, viewer):
 def verify_expiry(admin):
     username = "temporary" + uuid4().hex
     credentials = {"username": username, "password": "Temporary123!"}
-    expires = datetime.now(timezone.utc) + timedelta(seconds=5)
+    expires = datetime.now(timezone.utc) + timedelta(seconds=30)
     form = {**credentials, "role": "VIEWER", "expiresAt": expires.isoformat()}
     call("/api/accounts", "POST", admin, {**form, "role": "ADMIN"}, expected=400)
     call("/api/accounts", "POST", admin, form, expected=201)
