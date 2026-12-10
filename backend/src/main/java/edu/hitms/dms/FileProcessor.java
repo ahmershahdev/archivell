@@ -25,7 +25,8 @@ class FileProcessor {
     private final RestClient processor;
 
     FileProcessor(RestClient.Builder client, @Value("${dms.processor-url}") String url) {
-        var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build());
+        var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(3)).build());
         factory.setReadTimeout(Duration.ofSeconds(20));
         processor = client.baseUrl(url).requestFactory(factory).build();
     }
@@ -45,6 +46,12 @@ class FileProcessor {
             }
             return new FileData(name, info.sha256(), info.format(), info.text(), bytes);
         } catch (RestClientResponseException error) {
+            if (error.getStatusCode().value() == 403) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Upload blocked by malware screening");
+            }
+            if (error.getStatusCode().value() == 503) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Upload screening is temporarily unavailable. Try again shortly.");
+            }
             if (error.getStatusCode().value() == 415) {
                 throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "This file type is unsupported");
             }
