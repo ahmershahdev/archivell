@@ -76,11 +76,14 @@
         </ol>
       </section>
       <section class="site-features site-faq" id="faq" aria-labelledby="faq-title">
-        <div class="site-section-heading"><h2 id="faq-title">About Archivell</h2>
-          <p>Explore the workspace and how the project is built.</p></div>
+        <div class="site-section-heading"><h2 id="faq-title">Frequently asked questions</h2>
+          <p>How Archivell handles access, reviews, and the files you entrust to it.</p></div>
         <div class="site-questions">
           <details><summary>Who is it for?</summary><p>Teams that need to store shared files, base decisions on an approved revision, and see who changed access or published an update.</p></details>
           <details><summary>What happens during review?</summary><p>Viewers continue working with the published copy. Editors and admins can see the submitted revision and its review status.</p></details>
+          <details><summary>Who can see a restricted document?</summary><p>Its owner, workspace administrators, and people with an explicit grant. View and edit grants can be revoked without changing the published file.</p></details>
+          <details><summary>Can a contractor’s account expire?</summary><p>Yes. An administrator can set an end date and time for a new editor or viewer account. Access stops at that time, including for people already signed in.</p></details>
+          <details><summary>How are uploads checked?</summary><p>Archivell checks supported formats, validates file structure, and screens uploads with ClamAV. It also verifies original file bytes with SHA-256. Malware screening is one layer of protection.</p></details>
           <details><summary>What powers the workspace?</summary><p>Java 21 and Spring Boot run the core API. React and TypeScript power the browser interface, Python and FastAPI inspect files, and PostgreSQL keeps the records.</p></details>
           <details><summary>Can I run it locally?</summary><p>Yes. Docker Compose starts the workspace, API, database, file processor, and scanner. The <a href="/llms-full.txt">product reference</a> describes each part.</p></details>
         </div>
