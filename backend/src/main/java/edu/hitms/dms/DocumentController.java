@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -24,6 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/documents")
 @SecurityRequirement(name = "bearerAuth")
+@Tag(name = "Documents and approvals")
 class DocumentController {
     record GrantRequest(@NotNull Boolean canEdit) {}
     record ReviewRequest(@NotNull DocumentService.Decision decision, @Size(max = 1000) String note) {}

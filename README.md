@@ -1,6 +1,8 @@
 # Archivell
 
-Archivell combines **archive** and **vellum**. It is a self-hosted document management system with access control, version history, search, and audit logging. It began as a Software Construction and Development project at the Hyderabad Institute for Technology and Management Sciences.
+Archivell combines **archive** and **vellum**. It is a self-hosted document management system for teams that need to control access, track revisions, review changes, find files, and see who did what. It began as a Software Construction and Development project at the Hyderabad Institute for Technology and Management Sciences.
+
+**Java 21 and Spring Boot are the core.** They run authentication, permissions, transactions, approvals, document changes, and auditing. React renders the workspace, Python inspects uploaded files, and PostgreSQL stores the records.
 
 | Layer | Technology |
 | --- | --- |
@@ -19,7 +21,7 @@ docker compose up --build -d
 docker compose ps
 ```
 
-Once [the API health endpoint](http://localhost:8080/api/health) returns `{"status":"ok"}`, open [the Archivell workspace](http://localhost:8080/workspace/). The first ClamAV startup may take several minutes for signature initialization. Uploads return a retryable error during that time. If port 8080 is busy, copy `.env.example` to `.env` and set `DMS_PORT` to an available port. [Swagger UI](http://localhost:8080/swagger-ui/index.html) accepts the access token returned by `POST /api/auth/login`.
+Once [the API health endpoint](http://localhost:8080/api/health) returns `{"status":"ok"}`, open [the Archivell workspace](http://localhost:8080/workspace/). The first ClamAV startup may take several minutes for signature initialization. Uploads return a retryable error during that time. If port 8080 is busy, copy `.env.example` to `.env` and set `DMS_PORT` to an available port. The [interactive API reference](http://localhost:8080/api-docs/) uses the access token returned by `POST /api/auth/login`.
 
 | Username | Demo password | Permissions |
 | --- | --- | --- |
@@ -44,6 +46,14 @@ Viewers keep access to published versions during review. Drafts and returned rev
 
 Use **Sign out** in the workspace header. Documents, accounts, audit logs and approvals have direct workspace URLs. Public offline assets are refreshed with each deployment. Session data, audit records and document contents are fetched from the server and excluded from the offline cache.
 
+## Account management
+
+Choose **My account** in the workspace header to change your username or password. Enter your current password to save. Saving credentials revokes all existing sessions for that account, so sign in again with the updated details.
+
+Use **Deactivate my account** to close your account. Admins can also deactivate another account from **Accounts** by confirming the username and entering their own current password. Deactivation removes sign-in, sessions, and individual grants. Document and audit records remain associated with the account. A deactivated username stays reserved, and the last active admin cannot be deactivated.
+
+Usernames are trimmed, normalized to lowercase, and checked for uniqueness in PostgreSQL. A duplicate or retired username returns HTTP 409. Documents, permissions, and audit records reference the underlying account identity, so changing a username preserves ownership and access.
+
 The application starts with an empty library. The Docker volume preserves files and history across restarts. Run `docker compose down` to stop the local stack. To start with a custom admin on a fresh database, set `DMS_DEMO=false`, choose a database password and signing secret of at least 32 bytes, and set `DMS_ADMIN_PASSWORD` in `.env`.
 
 ## Tests
@@ -64,3 +74,9 @@ Uploads are limited to 10 MB. ClamAV screens files before type-specific validati
 ## Public discovery
 
 For a public HTTPS deployment, set `ARCHIVELL_SITE_URL` to its real origin before building. The value is used for the canonical URL, social preview, JSON-LD, sitemap and documentation links. The default localhost build requests no indexing. Only the public product page belongs in the sitemap. Workspace, API, and Swagger responses carry a noindex header. Use TLS and `DMS_DEMO=false` with deployment-specific credentials for an internet-facing deployment.
+
+## Maintainer
+
+Syed Ahmer Shah maintains Archivell. [Website](https://ahmershah.dev/) · [LinkedIn](https://www.linkedin.com/in/syedahmershah) · [support@ahmershah.dev](mailto:support@ahmershah.dev)
+
+Report vulnerabilities using the [security policy](SECURITY.md). See the [contribution guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md) for collaboration.
