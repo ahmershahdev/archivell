@@ -117,6 +117,7 @@ class Accounts {
         requireAdmin(actor);
         var name = validName(form.username());
         if (insert(UUID.randomUUID().toString(), name, form.password(), form.role()) == 0) throw duplicateName();
+        rejectRetiredName(name);
         audit.record("CREATE_ACCOUNT", actor, null, name + " (" + form.role() + ")");
         return new Profile(name, form.role());
     }
@@ -128,15 +129,21 @@ class Accounts {
     void updateCredentials(@AuthenticationPrincipal Jwt jwt, @RequestBody @Valid CredentialChange form) {
         var account = lockedRequester(jwt, form.currentPassword());
         var name = form.username() == null ? account.loginName() : validName(form.username());
-        if (name.equals(account.loginName()) && form.newPassword() == null) {
+        var renaming = !name.equals(account.loginName());
+        if (!renaming && form.newPassword() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a new username or password");
         }
+        if (renaming && findByLogin(name, false) != null) throw duplicateName();
         var hash = form.newPassword() == null ? account.hash() : encodePassword(form.newPassword());
         try {
             db.update("UPDATE accounts SET login_name = ?, password_hash = ? WHERE username = ?",
                 name, hash, account.person().username());
         } catch (DuplicateKeyException conflict) {
             throw duplicateName();
+        }
+        if (renaming) {
+            rejectRetiredName(name);
+            db.update("INSERT INTO retired_login_names VALUES (?)", account.loginName());
         }
         revokeSessions(account.person().username());
         audit.record("CHANGE_CREDENTIALS", account.person(), null,
@@ -237,6 +244,13 @@ class Accounts {
 
     private void revokeSessions(String id) {
         db.update("DELETE FROM login_sessions WHERE username = ?", id);
+    }
+
+    private void rejectRetiredName(String name) {
+        if (Boolean.TRUE.equals(db.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM retired_login_names WHERE login_name = ?)", Boolean.class, name))) {
+            throw duplicateName();
+        }
     }
 
     private Credential findById(String id, boolean lock) {

@@ -86,6 +86,7 @@ def verify_accounts(admin, viewer):
         call(path, token=token, expected=401)
         call(path, token=second_token, expected=401)
         call("/api/auth/login", "POST", payload={"username": username, "password": password}, expected=401)
+        call("/api/accounts", "POST", admin, form, expected=409)
         call("/api/auth/login", "POST", payload={"username": renamed, "password": password}, expected=401)
         replacement = login(renamed, "Replacement123!")
         detail = call(path, token=replacement)
