@@ -64,7 +64,10 @@ class SecurityConfiguration {
                 var id = UUID.fromString(jwt.getId());
                 var now = OffsetDateTime.ofInstant(Instant.now(), ZoneOffset.UTC);
                 var active = db.queryForObject("""
-                    SELECT EXISTS (SELECT 1 FROM login_sessions WHERE id = ? AND username = ? AND expires_at > ?)
+                    SELECT EXISTS (
+                        SELECT 1 FROM login_sessions s JOIN accounts a ON a.username = s.username
+                        WHERE s.id = ? AND s.username = ? AND s.expires_at > ? AND a.disabled_at IS NULL
+                    )
                     """, Boolean.class, id, jwt.getSubject(), now);
                 if (Boolean.TRUE.equals(active)) return OAuth2TokenValidatorResult.success();
             } catch (IllegalArgumentException | NullPointerException ignored) {

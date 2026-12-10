@@ -57,15 +57,17 @@ class DocumentService {
             throw new ResponseStatusException(BAD_REQUEST, "Invalid page or date range");
         }
         var sql = new StringBuilder("""
-            SELECT d.id, d.title, d.tags, d.owner, d.restricted, d.requires_approval, d.current_version, d.format, d.updated_at,
+            SELECT d.id, d.title, d.tags, d.owner, o.login_name AS owner_name,
+                   d.restricted, d.requires_approval, d.current_version, d.format, d.updated_at,
                    a.username IS NOT NULL AS granted, COALESCE(a.can_edit, false) AS can_edit
-            FROM documents d LEFT JOIN document_access a ON a.document_id = d.id AND a.username = ?
+            FROM documents d JOIN accounts o ON o.username = d.owner
+            LEFT JOIN document_access a ON a.document_id = d.id AND a.username = ?
             WHERE NOT d.deleted AND (? OR d.owner = ? OR NOT d.restricted OR a.username IS NOT NULL)
             """);
         var params = new ArrayList<>(List.of((Object) person.username(), person.admin(), person.username()));
         filter(sql, params, "d.search_vector @@ websearch_to_tsquery('simple', ?)", query);
         filter(sql, params, "EXISTS (SELECT 1 FROM unnest(string_to_array(d.tags, ',')) AS t(tag) WHERE lower(trim(t.tag)) = lower(?))", tag);
-        filter(sql, params, "lower(d.owner) = lower(?)", author);
+        filter(sql, params, "o.login_name = lower(?)", author);
         filter(sql, params, "lower(d.format) = lower(?)", format);
         if (from != null) {
             sql.append(" AND d.created_at >= ?");
@@ -83,7 +85,7 @@ class DocumentService {
             var restricted = row.getBoolean("restricted");
             var permissions = access.permissions(owner, restricted, person, row.getBoolean("granted"), row.getBoolean("can_edit"));
             return new Summary(row.getObject("id", UUID.class), row.getString("title"), row.getString("tags"),
-                owner, restricted, row.getBoolean("requires_approval"), row.getInt("current_version"), row.getString("format"),
+                row.getString("owner_name"), restricted, row.getBoolean("requires_approval"), row.getInt("current_version"), row.getString("format"),
                 row.getObject("updated_at", OffsetDateTime.class), permissions);
         }, params.toArray());
         return new Page(hits.subList(0, Math.min(PAGE_SIZE, hits.size())), hits.size() > PAGE_SIZE);
@@ -112,11 +114,15 @@ class DocumentService {
         var doc = find(id);
         var permissions = readable(doc, person);
         var versions = db.query("""
-            SELECT * FROM revisions WHERE document_id = ? AND (? OR review_status = 'PUBLISHED') ORDER BY version_number DESC
-            """, (row, index) -> readRevision(row), id, permissions.edit());
+            SELECT r.*, a.login_name AS author_name, reviewer.login_name AS reviewer_name
+            FROM revisions r JOIN accounts a ON a.username = r.author
+            LEFT JOIN accounts reviewer ON reviewer.username = r.reviewed_by
+            WHERE r.document_id = ? AND (? OR r.review_status = 'PUBLISHED') ORDER BY r.version_number DESC
+            """, (row, index) -> readRevision(row, true), id, permissions.edit());
         var grants = permissions.manage() ? db.query("""
-            SELECT username, can_edit FROM document_access WHERE document_id = ? ORDER BY username
-            """, (row, index) -> new Grant(row.getString("username"), row.getBoolean("can_edit")), id) : List.<Grant>of();
+            SELECT a.login_name, g.can_edit FROM document_access g JOIN accounts a ON a.username = g.username
+            WHERE g.document_id = ? AND a.disabled_at IS NULL ORDER BY a.login_name
+            """, (row, index) -> new Grant(row.getString("login_name"), row.getBoolean("can_edit")), id) : List.<Grant>of();
         audit.record("VIEW", person, id, "");
         return new Detail(summary(doc, permissions), versions, grants);
     }
@@ -187,12 +193,12 @@ class DocumentService {
     List<PendingReview> reviewQueue(Accounts.Person person) {
         Accounts.requireAdmin(person);
         return db.query("""
-            SELECT d.id, d.title, r.version_number, r.author, r.created_at
-            FROM revisions r JOIN documents d ON d.id = r.document_id
+            SELECT d.id, d.title, r.version_number, a.login_name, r.created_at
+            FROM revisions r JOIN documents d ON d.id = r.document_id JOIN accounts a ON a.username = r.author
             WHERE r.review_status = 'PENDING' AND NOT d.deleted
             ORDER BY r.created_at, r.id LIMIT 100
             """, (row, index) -> new PendingReview(row.getObject("id", UUID.class), row.getString("title"),
-                row.getInt("version_number"), row.getString("author"), row.getObject("created_at", OffsetDateTime.class)));
+                row.getInt("version_number"), row.getString("login_name"), row.getObject("created_at", OffsetDateTime.class)));
     }
 
     @Transactional
@@ -234,20 +240,22 @@ class DocumentService {
     void changeGrant(Accounts.Person person, UUID id, String username, Boolean canEdit) {
         var doc = lock(id);
         require(readable(doc, person).manage());
-        if (username.equals(doc.owner)) throw new ResponseStatusException(BAD_REQUEST, "The owner already has access");
-        var roles = db.queryForList("SELECT role FROM accounts WHERE username = ?", String.class, username);
-        if (roles.isEmpty()) throw new ResponseStatusException(NOT_FOUND, "Account not found");
+        var account = db.query("""
+            SELECT username, role FROM accounts WHERE login_name = lower(?) AND disabled_at IS NULL FOR SHARE
+            """, (row, index) -> new Accounts.Person(row.getString("username"), Accounts.Role.valueOf(row.getString("role"))),
+            username).stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Account not found"));
+        if (account.username().equals(doc.owner)) throw new ResponseStatusException(BAD_REQUEST, "The owner already has access");
         if (canEdit == null) {
-            db.update("DELETE FROM document_access WHERE document_id = ? AND username = ?", id, username);
+            db.update("DELETE FROM document_access WHERE document_id = ? AND username = ?", id, account.username());
             audit.record("REVOKE_ACCESS", person, id, username);
         } else {
-            if (canEdit && roles.getFirst().equals("VIEWER")) {
+            if (canEdit && account.role() == Accounts.Role.VIEWER) {
                 throw new ResponseStatusException(BAD_REQUEST, "Viewer accounts can only be given read access");
             }
             db.update("""
                 INSERT INTO document_access VALUES (?, ?, ?)
                 ON CONFLICT (document_id, username) DO UPDATE SET can_edit = excluded.can_edit
-                """, id, username, canEdit);
+                """, id, account.username(), canEdit);
             audit.record("GRANT_ACCESS", person, id, username + (canEdit ? " (edit)" : " (read)"));
         }
     }
@@ -268,7 +276,7 @@ class DocumentService {
 
     private StoredRevision revision(UUID id, int number) {
         return db.query("SELECT * FROM revisions WHERE document_id = ? AND version_number = ?",
-            (row, index) -> new StoredRevision(readRevision(row), row.getString("extracted_text")),
+            (row, index) -> new StoredRevision(readRevision(row, false), row.getString("extracted_text")),
             id, number).stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Version not found"));
     }
 
@@ -309,12 +317,13 @@ class DocumentService {
             revision.sha256(), text, revision.author(), revision.createdAt(), revision.restoredFrom(), revision.status().name());
     }
 
-    private static RevisionFactory.Revision readRevision(ResultSet row) throws SQLException {
+    private static RevisionFactory.Revision readRevision(ResultSet row, boolean displayNames) throws SQLException {
         return new RevisionFactory.Revision(row.getObject("id", UUID.class), row.getInt("version_number"),
             row.getString("filename"), row.getString("format"), row.getLong("size_bytes"), row.getString("sha256"),
-            row.getString("author"), row.getObject("created_at", OffsetDateTime.class),
+            row.getString(displayNames ? "author_name" : "author"), row.getObject("created_at", OffsetDateTime.class),
             row.getObject("restored_from", Integer.class), Status.valueOf(row.getString("review_status")),
-            row.getString("reviewed_by"), row.getObject("reviewed_at", OffsetDateTime.class), row.getString("review_note"));
+            row.getString(displayNames ? "reviewer_name" : "reviewed_by"),
+            row.getObject("reviewed_at", OffsetDateTime.class), row.getString("review_note"));
     }
 
     private static void filter(StringBuilder sql, List<Object> params, String clause, String value) {
@@ -337,8 +346,9 @@ class DocumentService {
         doc.updatedAt = at;
     }
 
-    private static Summary summary(Document doc, AccessControl.Permissions permissions) {
-        return new Summary(doc.id, doc.title, doc.tags, doc.owner, doc.restricted, doc.requiresApproval, doc.currentVersion,
+    private Summary summary(Document doc, AccessControl.Permissions permissions) {
+        var owner = db.queryForObject("SELECT login_name FROM accounts WHERE username = ?", String.class, doc.owner);
+        return new Summary(doc.id, doc.title, doc.tags, owner, doc.restricted, doc.requiresApproval, doc.currentVersion,
             doc.format, doc.updatedAt, permissions);
     }
 
