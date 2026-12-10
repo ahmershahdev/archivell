@@ -83,7 +83,7 @@ def workspace(browser):
         expect(admin.get_by_text(f'{name} was created.')).to_be_visible()
         admin.get_by_role('button', name=f'Deactivate {name}').click()
         admin.get_by_label(f'Type {name} to confirm').fill(name)
-        admin.get_by_label('Your admin password').fill('AdminDemo123!')
+        admin.get_by_label('Your admin password', exact=True).fill('AdminDemo123!')
         admin.get_by_role('button', name='Deactivate account', exact=True).click()
         expect(admin.get_by_text(f'{name} was deactivated.')).to_be_visible()
 
@@ -135,7 +135,7 @@ def workspace(browser):
         admin.get_by_role('link', name='Audit log').click()
         expect(admin.get_by_role('heading', name='Audit log')).to_be_visible()
         admin.get_by_role('link', name='My account', exact=False).click()
-        expect(admin.get_by_label('Current password')).to_be_visible()
+        expect(admin.get_by_label('Current password', exact=True)).to_be_visible()
         for page in [viewer, editor, admin]:
             page.get_by_role('button', name='Sign out').click()
             expect(page.get_by_role('button', name='Sign in', exact=True)).to_be_visible()
