@@ -71,8 +71,8 @@ def verify_accounts(admin, viewer):
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as workers:
         results = [future.result() for future in [workers.submit(create, (201, 409)) for _ in range(2)]]
         assert sum(result.get("username") == username for result in results) == 1
-    assert call(availability, token=admin) == {"available": False}
         assert sum(result.get("status") == 409 for result in results) == 1
+    assert call(availability, token=admin) == {"available": False}
     call("/api/accounts", "POST", admin, {**form, "username": username.upper()}, expected=409)
     token = login(username, password)
     second_token = login(username, password)
