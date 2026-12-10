@@ -38,12 +38,23 @@ jobs:
         run: |
           python -m pip install -r processor/requirements-test.txt
           python -m pytest -q processor
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install -r tests/requirements.txt
+          python -m playwright install --with-deps chromium
       - name: Build and start stack
         run: docker compose up --build -d
       - name: Verify document workflows
         run: |
           timeout 240 bash -c 'until curl -fsS http://localhost:8080/api/health && docker compose exec -T scanner clamdscan --ping 1 >/dev/null 2>&1; do sleep 5; done'
           DMS_VERIFY_RATE_LIMITS=1 python tests/smoke.py
+      - name: Verify browser workflows
+        run: |
+          docker compose restart web
+          timeout 45 bash -c 'until curl -fsS http://localhost:8080/api/health; do sleep 2; done'
+          python tests/browser.py
+      - name: Verify database query plans and compression
+        run: docker compose exec -T db psql -U dms -d dms < tests/database.sql
       - name: Show service log on failure
         if: failure()
         run: docker compose logs --tail 70

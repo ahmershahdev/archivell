@@ -64,6 +64,9 @@ File bytes are scanned and hashed before storage. PostgreSQL applies LZ4 compres
 - To test the file processor on Windows, run `py -3.12 -m venv .venv` from `processor`, then `.venv\Scripts\python.exe -m pip install -r requirements-test.txt` and `.venv\Scripts\python.exe -m pytest -q`.
 - With the demo running, execute `py -3.12 tests/smoke.py` from the project root. It verifies upload validation, search, download, concurrent revisions, restore, access grants and revocation, auditing, and logout. Set `DMS_URL` if you changed the port. The test soft-deletes its document and leaves the audit events for review.
 - Run `npm ci` followed by `npm run build` from `frontend` for TypeScript checks and a production bundle.
+- On the Docker demo, install `tests/requirements.txt` and run `python -m playwright install chromium`, then `python tests/browser.py`. The browser suite tests responsive layouts, account availability, approvals, downloads, logout, and reconnecting. Set `DMS_BROWSER=firefox` to run it after installing Firefox as well.
+- Run `python tests/stress.py` against the local Docker demo. It uses eight temporary accounts and reports endpoint p95 latency over three rounds. Let rate-limit buckets recover between full suites or restart the demo gateway between runs.
+- Run `mvn -Pcoverage verify` from `backend` for a Java unit-test coverage report. For processor branch and line coverage, run `python -m coverage run --branch --source processor -m pytest -q processor` after installing the processor's test requirements, then `python -m coverage report --omit '*/test_*.py'`.
 
 ## Design
 
