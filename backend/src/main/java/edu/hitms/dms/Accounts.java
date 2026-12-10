@@ -91,7 +91,11 @@ class Accounts {
             db.update("UPDATE accounts SET password_hash = ? WHERE username = ?", passwords.encode(form.password()), user.username());
         }
         var session = UUID.randomUUID();
-        db.update("DELETE FROM login_sessions WHERE expires_at <= ?", now);
+        db.update("""
+            DELETE FROM login_sessions WHERE id IN (
+                SELECT id FROM login_sessions WHERE expires_at <= ? ORDER BY expires_at LIMIT 100 FOR UPDATE SKIP LOCKED
+            )
+            """, now);
         db.update("INSERT INTO login_sessions VALUES (?, ?, ?)", session, user.username(), expires);
         var claims = JwtClaimsSet.builder().issuer(SecurityConfiguration.ISSUER).subject(user.username())
             .id(session.toString()).issuedAt(now.toInstant()).expiresAt(expires.toInstant()).build();

@@ -58,6 +58,8 @@ The application starts with an empty library. The Docker volume preserves files 
 
 ## Tests
 
+File bytes are scanned and hashed before storage. PostgreSQL applies LZ4 compression to new file objects when their contents benefit, while existing objects and downloads retain their original bytes. Nginx compresses eligible public static responses.
+
 - JUnit 5 verifies the authorization strategies. `docker compose build api` runs these tests as part of the Maven build. With Java 21 installed, run `mvn test` from `backend`.
 - To test the file processor on Windows, run `py -3.12 -m venv .venv` from `processor`, then `.venv\Scripts\python.exe -m pip install -r requirements-test.txt` and `.venv\Scripts\python.exe -m pytest -q`.
 - With the demo running, execute `py -3.12 tests/smoke.py` from the project root. It verifies upload validation, search, download, concurrent revisions, restore, access grants and revocation, auditing, and logout. Set `DMS_URL` if you changed the port. The test soft-deletes its document and leaves the audit events for review.
