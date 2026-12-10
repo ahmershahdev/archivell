@@ -66,8 +66,8 @@ export function UploadDialog({ token, onClose, onCreated }: {
   </Dialog>;
 }
 
-export function DocumentPanel({ token, id, onClose, onChanged }: {
-  token: string; id: string; onClose: () => void; onChanged: () => void;
+export function DocumentPanel({ token, id, onClose, onChanged, onResolved }: {
+  token: string; id: string; onClose: () => void; onChanged: () => void; onResolved?: (document: DocumentSummary) => void;
 }) {
   const path = `/documents/${id}`;
   const [detail, setDetail] = useState<DocumentDetail>();
@@ -145,6 +145,9 @@ export function DocumentPanel({ token, id, onClose, onChanged }: {
   }
 
   const doc = detail?.document;
+  useEffect(() => {
+    if (doc) onResolved?.(doc);
+  }, [doc, onResolved]);
   return <Dialog title="Document details" side onClose={() => { if (!busy) onClose(); }}>
     <div className="dialog-content stack">
       {error && <p className="error" role="alert">{error}</p>}
