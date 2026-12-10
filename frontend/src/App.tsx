@@ -1,0 +1,257 @@
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
+import { ArrowDownToLine, ChevronLeft, ChevronRight, FileText, FolderClosed, History, Layers3,
+  LockKeyhole, LogOut, Plus, Search, ShieldCheck, SlidersHorizontal, Users, X } from 'lucide-react';
+import { dateTime, errorMessage, fileTypes, request } from './api';
+import type { Account, AuditEntry, DocumentPage, DocumentSummary, Role, Session } from './api';
+import { DocumentPanel, UploadDialog } from './DocumentPanel';
+
+type View = 'documents' | 'audit' | 'accounts';
+const initialFilters = { tag: '', author: '', format: '', from: '', to: '' };
+
+function Brand() {
+  return <div className="brand"><span className="brand-icon"><Layers3 size={21} /></span>
+    <div><strong>Document Library</strong><small>HITMS Workspace</small></div></div>;
+}
+
+function SignIn({ onLogin, initialError }: { onLogin: (session: Session) => void; initialError: string }) {
+  const [error, setError] = useState(initialError);
+  const [pending, setPending] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setError('');
+    const data = new FormData(event.currentTarget);
+    try {
+      onLogin(await request<Session>('/auth/login', '', {
+        method: 'POST', body: JSON.stringify(Object.fromEntries(data)),
+      }));
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setPending(false);
+    }
+  }
+  return <main className="sign-in">
+    <div className="sign-in-brand"><Brand /></div>
+    <form className="sign-in-card stack" onSubmit={submit}>
+      <span className="feature-icon"><LockKeyhole size={23} /></span>
+      <header><h1>Sign in</h1><p>Access your workspace and document history.</p></header>
+      {error && <p className="error" role="alert">{error}</p>}
+      <label>Username<input name="username" autoComplete="username" required autoFocus /></label>
+      <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+      <button className="primary" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
+    </form>
+  </main>;
+}
+
+function Documents({ session }: { session: Session }) {
+  const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState(initialFilters);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [page, setPage] = useState(0);
+  const [result, setResult] = useState<DocumentPage>();
+  const [selected, setSelected] = useState<DocumentSummary>();
+  const [upload, setUpload] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const hasFilters = Object.values(filters).some(Boolean);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({ q: query, page: String(page) });
+      Object.entries(filters).forEach(([key, value]) => { if (value) params.set(key, value); });
+      request<DocumentPage>(`/documents?${params}`, session.token, { signal: controller.signal })
+        .then(data => { setResult(data); setError(''); })
+        .catch(error => { if (!controller.signal.aborted) setError(errorMessage(error)); })
+        .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    }, 180);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [query, filters, page, reload, session.token]);
+
+  function refresh() {
+    setLoading(true);
+    setReload(value => value + 1);
+  }
+
+  return <>
+    <header className="page-heading">
+      <div><h1>Documents</h1><p>Browse workspace files and track their revisions.</p></div>
+      {session.account.role !== 'VIEWER' && <button className="primary" onClick={() => setUpload(true)}><Plus />Upload document</button>}
+    </header>
+    <section className="surface" aria-label="Document library">
+      <div className="toolbar">
+        <label className="search"><Search size={19} /><input aria-label="Search documents" type="search"
+          placeholder="Search titles, tags, or file contents…" value={query}
+          onChange={event => { setQuery(event.target.value); setPage(0); setLoading(true); }} /></label>
+        <button className={filterOpen || hasFilters ? 'secondary active' : 'secondary'} aria-expanded={filterOpen}
+          onClick={() => setFilterOpen(!filterOpen)}><SlidersHorizontal />Filters{hasFilters && <span className="status-dot" />}</button>
+      </div>
+      {filterOpen && <div className="filters">
+        {(['tag', 'author', 'from', 'to'] as const).map(name => <label key={name}>
+          {{ tag: 'Tag', author: 'Owner', from: 'Uploaded from', to: 'Uploaded to' }[name]}
+          <input type={name === 'from' || name === 'to' ? 'date' : 'text'} value={filters[name]}
+            onChange={event => { setFilters({ ...filters, [name]: event.target.value }); setPage(0); setLoading(true); }} />
+        </label>)}
+        <label>Format<select value={filters.format} onChange={event => {
+          setFilters({ ...filters, format: event.target.value }); setPage(0); setLoading(true);
+        }}><option value="">All formats</option>{fileTypes.map(type => <option key={type} value={type}>{type.toUpperCase()}</option>)}</select></label>
+        <button className="plain" onClick={() => { setFilters(initialFilters); setPage(0); setLoading(true); setReload(value => value + 1); }}>Reset</button>
+      </div>}
+      {error ? <p role="alert" className="error inset">{error}</p> : <>
+        {result?.items.length ? <div className="table-scroll" aria-busy={loading}><table>
+          <thead><tr><th>Document</th><th>Owner</th><th>Version</th><th>Updated</th><th>Access</th></tr></thead>
+          <tbody>{result.items.map(doc => <tr key={doc.id}>
+            <td><button className="document-link" onClick={() => setSelected(doc)}>
+              <span className="file-icon"><FileText size={19} /></span>
+              <span><strong>{doc.title}</strong><small>{[doc.format.toUpperCase(), doc.tags].filter(Boolean).join(' · ')}</small></span>
+            </button></td>
+            <td>{doc.owner}</td><td><span className="pill">v{doc.currentVersion}</span></td><td>{dateTime(doc.updatedAt)}</td>
+            <td>{doc.restricted ? <span className="access-label"><LockKeyhole size={14} />Restricted</span> : 'Workspace'}</td>
+          </tr>)}</tbody>
+        </table></div> : <div className="empty" role="status">
+          <span className="feature-icon"><FolderClosed size={25} /></span>
+          <h2>{loading ? 'Loading documents…' : query || hasFilters ? 'No matching documents' : 'Your document library is empty'}</h2>
+          {!loading && <p>{query || hasFilters ? 'Try a different search or adjust the filters.' : 'Uploaded files will appear here.'}</p>}
+        </div>}
+        <footer className="table-footer"><span>{result?.items.length ? `Page ${page + 1}` : ''}</span>
+          <div><button className="icon-button" aria-label="Previous page" disabled={!page || loading} onClick={() => {
+            setPage(page - 1); setLoading(true);
+          }}><ChevronLeft size={18} /></button>
+          <button className="icon-button" aria-label="Next page" disabled={!result?.hasMore || loading} onClick={() => {
+            setPage(page + 1); setLoading(true);
+          }}><ChevronRight size={18} /></button></div>
+        </footer>
+      </>}
+    </section>
+    {upload && <UploadDialog token={session.token} onClose={() => setUpload(false)} onCreated={doc => {
+      setUpload(false); setSelected(doc); refresh();
+    }} />}
+    {selected && <DocumentPanel key={selected.id} token={session.token} id={selected.id}
+      onClose={() => setSelected(undefined)} onChanged={refresh} />}
+  </>;
+}
+
+function Audit({ token }: { token: string }) {
+  const [entries, setEntries] = useState<AuditEntry[]>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    request<AuditEntry[]>('/audit', token, { signal: controller.signal }).then(setEntries)
+      .catch(error => { if (!controller.signal.aborted) setError(errorMessage(error)); });
+    return () => controller.abort();
+  }, [token]);
+  return <><header className="page-heading"><div><h1>Audit trail</h1><p>Review the 200 most recent workspace events.</p></div></header>
+    <section className="surface">
+      {error ? <p className="error inset" role="alert">{error}</p> : entries?.length
+        ? <div className="table-scroll"><table><thead><tr><th>Action</th><th>Account</th><th>Details</th><th>Time</th></tr></thead>
+          <tbody>{entries.map(entry => <tr key={entry.id}><td className="action">{entry.action.toLowerCase().replaceAll('_', ' ')}</td>
+            <td>{entry.actor}</td><td>{entry.detail || '—'}{entry.documentId && <small className="audit-id">{entry.documentId}</small>}</td>
+            <td>{dateTime(entry.occurredAt)}</td></tr>)}</tbody></table></div>
+        : <p className="inset" role="status">{entries ? 'No activity yet.' : 'Loading activity…'}</p>}
+    </section></>;
+}
+
+function Accounts({ token }: { token: string }) {
+  const [accounts, setAccounts] = useState<Account[]>();
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    request<Account[]>('/accounts', token, { signal: controller.signal }).then(setAccounts)
+      .catch(error => { if (!controller.signal.aborted) setError(errorMessage(error)); });
+    return () => controller.abort();
+  }, [token]);
+
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    setError('');
+    setPending(true);
+    try {
+      const account = await request<Account>('/accounts', token, { method: 'POST', body: JSON.stringify(data) });
+      setAccounts(previous => [...(previous ?? []), account].sort((a, b) => a.username.localeCompare(b.username)));
+      form.reset();
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <><header className="page-heading"><div><h1>Accounts</h1><p>Create workspace users and assign their roles.</p></div></header>
+    <section className="surface inset"><form onSubmit={create}>
+      <h2>Add an account</h2>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="account-form">
+        <label>Username<input name="username" minLength={3} maxLength={80} required /></label>
+        <label>Password<input name="password" type="password" minLength={10} maxLength={72} autoComplete="new-password" required /></label>
+        <label>Role<select name="role">{(['VIEWER', 'EDITOR', 'ADMIN'] as Role[]).map(role => <option value={role} key={role}>{role}</option>)}</select></label>
+        <button className="primary" disabled={pending || !accounts}><Plus />Add account</button>
+      </div>
+    </form></section>
+    <section className="surface table-scroll"><table><thead><tr><th>Username</th><th>Role</th></tr></thead>
+      <tbody>{accounts?.map(account => <tr key={account.username}><td>{account.username}</td>
+        <td><span className="pill">{account.role.toLowerCase()}</span></td></tr>)}</tbody></table></section></>;
+}
+
+export default function App() {
+  const [session, setSession] = useState<Session>();
+  const [expired, setExpired] = useState('');
+  const [view, setView] = useState<View>('documents');
+  const [signOutError, setSignOutError] = useState('');
+
+  useEffect(() => {
+    function expire() {
+      setExpired('Your session expired. Sign in again.');
+      setSession(undefined);
+      setView('documents');
+    }
+    window.addEventListener('dms-session-expired', expire);
+    return () => window.removeEventListener('dms-session-expired', expire);
+  }, []);
+
+  if (!session) return <SignIn initialError={expired} onLogin={value => { setExpired(''); setSession(value); }} />;
+
+  async function signOut(token: string) {
+    try {
+      await request('/auth/logout', token, { method: 'POST' });
+      setSession(undefined);
+      setView('documents');
+      setSignOutError('');
+    } catch (error) {
+      setSignOutError(errorMessage(error));
+    }
+  }
+
+  return <div className="workspace">
+    <aside className="sidebar">
+      <Brand />
+      <nav aria-label="Workspace">
+        <button className={view === 'documents' ? 'selected' : ''} aria-current={view === 'documents' ? 'page' : undefined}
+          onClick={() => setView('documents')}><FolderClosed />Documents</button>
+        {session.account.role === 'ADMIN' && <>
+          <button className={view === 'audit' ? 'selected' : ''} aria-current={view === 'audit' ? 'page' : undefined}
+            onClick={() => setView('audit')}><History />Audit trail</button>
+          <button className={view === 'accounts' ? 'selected' : ''} aria-current={view === 'accounts' ? 'page' : undefined}
+            onClick={() => setView('accounts')}><Users />Accounts</button>
+        </>}
+      </nav>
+      <div className="sidebar-bottom"><a href="/swagger-ui/index.html" target="_blank" rel="noreferrer"><ArrowDownToLine size={16} />API documentation</a>
+        <div className="account-chip"><span className="avatar">{session.account.username.slice(0, 2).toUpperCase()}</span>
+          <span><strong>{session.account.username}</strong><small>{session.account.role.toLowerCase()}</small></span>
+          <button className="icon-button" onClick={() => void signOut(session.token)} aria-label="Sign out" title="Sign out"><LogOut size={18} /></button>
+        </div>
+      </div>
+    </aside>
+    <main className="main">
+      <div className="topline"><ShieldCheck size={16} />HITMS Workspace</div>
+      {signOutError && <div className="error" role="alert">{signOutError}<button aria-label="Dismiss error" onClick={() => setSignOutError('')}><X size={16} /></button></div>}
+      {view === 'documents' && <Documents session={session} />}
+      {view === 'audit' && <Audit token={session.token} />}
+      {view === 'accounts' && <Accounts token={session.token} />}
+    </main>
+  </div>;
+}
