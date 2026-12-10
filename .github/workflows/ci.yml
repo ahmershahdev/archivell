@@ -55,6 +55,11 @@ jobs:
           python tests/browser.py
       - name: Verify database query plans and compression
         run: docker compose exec -T db psql -U dms -d dms < tests/database.sql
+      - name: Verify concurrent user workflows
+        run: |
+          docker compose restart web
+          timeout 45 bash -c 'until curl -fsS http://localhost:8080/api/health; do sleep 2; done'
+          python tests/stress.py
       - name: Show service log on failure
         if: failure()
         run: docker compose logs --tail 70
