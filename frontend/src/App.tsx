@@ -3,11 +3,11 @@ import type { FormEvent } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Eye, EyeOff, FileText, FolderClosed, History,
   LockKeyhole, LogOut, Moon, Plus, Search, ShieldCheck, SlidersHorizontal, Sun, Users, X } from 'lucide-react';
 import { dateTime, errorMessage, fileTypes, request } from './api';
-import type { Account, AuditEntry, DocumentPage, DocumentSummary, Role, Session } from './api';
+import type { Account, AuditEntry, DocumentPage, Role, Session } from './api';
 import { DocumentPanel, UploadDialog } from './DocumentPanel';
 import { Dropdown } from './Dropdown';
+import { documentPath, navigate, pages, useWorkspaceRoute, WorkspaceLink } from './routes';
 
-type View = 'documents' | 'audit' | 'accounts';
 const initialFilters = { tag: '', author: '', format: '', from: '', to: '' };
 
 function Brand() {
@@ -66,13 +66,12 @@ function SignIn({ onLogin, initialError }: { onLogin: (session: Session) => void
   </main>;
 }
 
-function Documents({ session }: { session: Session }) {
+function Documents({ session, documentId }: { session: Session; documentId?: string }) {
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState(initialFilters);
   const [filterOpen, setFilterOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [result, setResult] = useState<DocumentPage>();
-  const [selected, setSelected] = useState<DocumentSummary>();
   const [upload, setUpload] = useState(false);
   const [reload, setReload] = useState(0);
   const [error, setError] = useState('');
@@ -126,10 +125,10 @@ function Documents({ session }: { session: Session }) {
         {result?.items.length ? <div className="table-scroll" aria-busy={loading}><table className="records">
           <thead><tr><th>Document</th><th>Owner</th><th>Version</th><th>Updated</th><th>Access</th></tr></thead>
           <tbody>{result.items.map(doc => <tr key={doc.id}>
-            <td><button className="document-link" onClick={() => setSelected(doc)}>
+            <td><WorkspaceLink className="document-link" href={documentPath(doc.id, doc.title)}>
               <span className="file-icon"><FileText size={19} /></span>
               <span><strong>{doc.title}</strong><small>{[doc.format.toUpperCase(), doc.tags].filter(Boolean).join(' · ')}</small></span>
-            </button></td>
+            </WorkspaceLink></td>
             <td data-label="Owner">{doc.owner}</td><td data-label="Version"><span className="pill">v{doc.currentVersion}</span></td>
             <td data-label="Updated">{dateTime(doc.updatedAt)}</td>
             <td data-label="Access">{doc.restricted
@@ -151,10 +150,11 @@ function Documents({ session }: { session: Session }) {
       </>}
     </section>
     {upload && <UploadDialog token={session.token} onClose={() => setUpload(false)} onCreated={doc => {
-      setUpload(false); setSelected(doc); refresh();
+      setUpload(false); navigate(documentPath(doc.id, doc.title)); refresh();
     }} />}
-    {selected && <DocumentPanel key={selected.id} token={session.token} id={selected.id}
-      onClose={() => setSelected(undefined)} onChanged={refresh} />}
+    {documentId && <DocumentPanel key={documentId} token={session.token} id={documentId}
+      onClose={() => navigate(pages.documents)} onChanged={refresh}
+      onResolved={doc => navigate(documentPath(doc.id, doc.title), true)} />}
   </>;
 }
 
@@ -167,7 +167,7 @@ function Audit({ token }: { token: string }) {
       .catch(error => { if (!controller.signal.aborted) setError(errorMessage(error)); });
     return () => controller.abort();
   }, [token]);
-  return <><header className="page-heading"><div><h1>Audit trail</h1><p>Review the 200 most recent workspace events.</p></div></header>
+  return <><header className="page-heading"><div><h1>Audit log</h1><p>Review the 200 most recent workspace events.</p></div></header>
     <section className="surface">
       {error ? <p className="error inset" role="alert">{error}</p> : entries?.length
         ? <div className="table-scroll"><table className="records"><thead><tr><th>Action</th><th>Account</th><th>Details</th><th>Time</th></tr></thead>
@@ -229,7 +229,7 @@ function Accounts({ token }: { token: string }) {
 export default function App() {
   const [session, setSession] = useState<Session>();
   const [expired, setExpired] = useState('');
-  const [view, setView] = useState<View>('documents');
+  const { view, id, path } = useWorkspaceRoute();
   const [signOutError, setSignOutError] = useState('');
   const [dark, setDark] = useState(() => {
     const saved = localStorage.getItem('archivell-theme');
@@ -244,19 +244,21 @@ export default function App() {
     function expire() {
       setExpired('Your session expired. Sign in again.');
       setSession(undefined);
-      setView('documents');
     }
     window.addEventListener('dms-session-expired', expire);
     return () => window.removeEventListener('dms-session-expired', expire);
   }, []);
 
-  if (!session) return <SignIn initialError={expired} onLogin={value => { setExpired(''); setSession(value); }} />;
+  if (!session) return <SignIn initialError={expired} onLogin={value => {
+    if (view === 'documents' && !id) navigate(pages.documents, true);
+    setExpired(''); setSession(value);
+  }} />;
 
   async function signOut(token: string) {
     try {
       await request('/auth/logout', token, { method: 'POST' });
       setSession(undefined);
-      setView('documents');
+      navigate('/workspace/', true);
       setSignOutError('');
     } catch (error) {
       setSignOutError(errorMessage(error));
@@ -267,13 +269,13 @@ export default function App() {
     <aside className="sidebar">
       <Brand />
       <nav aria-label="Workspace">
-        <button className={view === 'documents' ? 'selected' : ''} aria-current={view === 'documents' ? 'page' : undefined}
-          onClick={() => setView('documents')}><FolderClosed />Documents</button>
+        <WorkspaceLink className={view === 'documents' ? 'selected' : ''} aria-current={view === 'documents' ? 'page' : undefined}
+          href={pages.documents}><FolderClosed />Documents</WorkspaceLink>
         {session.account.role === 'ADMIN' && <>
-          <button className={view === 'audit' ? 'selected' : ''} aria-current={view === 'audit' ? 'page' : undefined}
-            onClick={() => setView('audit')}><History />Audit trail</button>
-          <button className={view === 'accounts' ? 'selected' : ''} aria-current={view === 'accounts' ? 'page' : undefined}
-            onClick={() => setView('accounts')}><Users />Accounts</button>
+          <WorkspaceLink className={view === 'audit' ? 'selected' : ''} aria-current={view === 'audit' ? 'page' : undefined}
+            href={pages.audit}><History />Audit log</WorkspaceLink>
+          <WorkspaceLink className={view === 'accounts' ? 'selected' : ''} aria-current={view === 'accounts' ? 'page' : undefined}
+            href={pages.accounts}><Users />Accounts</WorkspaceLink>
         </>}
       </nav>
       <div className="sidebar-bottom"><a href="/swagger-ui/index.html" target="_blank" rel="noreferrer"><ArrowUpRight size={16} />API documentation</a>
@@ -288,9 +290,12 @@ export default function App() {
         }}>{dark ? <Sun /> : <Moon />}</button>
       <button className="secondary sign-out" onClick={() => void signOut(session.token)}><LogOut />Sign out</button></div></div>
       {signOutError && <div className="error" role="alert">{signOutError}<button aria-label="Dismiss error" onClick={() => setSignOutError('')}><X size={16} /></button></div>}
-      {view === 'documents' && <Documents session={session} />}
-      {view === 'audit' && <Audit token={session.token} />}
-      {view === 'accounts' && <Accounts token={session.token} />}
+      {view === 'documents' && <Documents session={session} documentId={id} />}
+      {view === 'audit' && session.account.role === 'ADMIN' && <Audit token={session.token} />}
+      {view === 'accounts' && session.account.role === 'ADMIN' && <Accounts token={session.token} />}
+      {view !== 'documents' && (session.account.role !== 'ADMIN' || ![pages.audit, pages.accounts].some(page => page === path)) &&
+        <section className="surface empty"><h1>Page unavailable</h1><p>This page may have moved or require a different role.</p>
+          <WorkspaceLink className="plain" href={pages.documents}>Back to documents</WorkspaceLink></section>}
     </main>
   </div>;
 }

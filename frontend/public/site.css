@@ -31,5 +31,8 @@ a { color: inherit; text-underline-offset: 4px; }
 .site-grid article { border: 1px solid #e8dff2; border-radius: 15px; padding: 22px; background: #fff; }
 .site-grid p { margin-top: 6px; color: #5a4b67; }
 .site-footer { border-top: 1px solid #e8dff2; color: #5a4b67; }
+.site-message { max-width: 650px; margin: min(12vh, 110px) auto; padding: 24px; }
+.site-message h1 { font-size: clamp(2.25rem, 8vw, 4.5rem); line-height: 1.05; letter-spacing: -.055em; }
+.site-message p { margin: 14px 0 24px; color: #5a4b67; }
 @media (max-width: 850px) { .site-hero { margin-inline: 12px; } .site-preview { transform: none; } }
 @media (max-width: 660px) { .site-hero, .site-grid { grid-template-columns: 1fr; } .site-header nav { gap: 11px; } .site-preview { padding: 12px 14px; } }

@@ -65,8 +65,9 @@ button svg { width: 16px; height: 16px; flex: none; }
 .sidebar { position: sticky; top: 0; height: 100dvh; padding: 27px 16px 16px; background: var(--deep); color: #f6eeff; display: flex; flex-direction: column; gap: 36px; }
 .sidebar .brand { padding-inline: 6px; }
 .sidebar nav { display: grid; gap: 5px; }
-.sidebar nav button, .sidebar-bottom a { width: 100%; color: #d0c4e0; background: transparent; border: 0; padding: 10px 12px; justify-content: flex-start; border-radius: 8px; font-size: .9rem; }
-.sidebar nav button:hover, .sidebar-bottom a:hover, .sidebar nav .selected { background: #372751; color: #fff5ff; }
+.sidebar nav a, .sidebar-bottom a { display: flex; align-items: center; gap: 8px; width: 100%; color: #d0c4e0; text-decoration: none; padding: 10px 12px; border-radius: 8px; font-size: .9rem; }
+.sidebar nav a:hover, .sidebar-bottom a:hover, .sidebar nav .selected { background: #372751; color: #fff5ff; }
+.sidebar nav svg { width: 17px; height: 17px; }
 .sidebar nav .selected { font-weight: 680; }
 .sidebar-bottom { margin-top: auto; display: grid; gap: 13px; }
 .avatar { border-radius: 50%; background: var(--tint); color: var(--accent); width: 34px; height: 34px; flex: none; display: grid; place-items: center; font-size: .75rem; font-weight: 700; user-select: none; }
@@ -95,7 +96,7 @@ th, td { padding: 12px 15px; border-bottom: 1px solid var(--line); }
 th, td:not(:first-child) { white-space: nowrap; }
 td { color: var(--muted); }
 tbody tr:last-child td { border-bottom: 0; }
-.document-link { color: var(--ink); text-align: left; background: transparent; border: 0; padding: 0; justify-content: flex-start; gap: 10px; min-width: 150px; overflow-wrap: anywhere; }
+.document-link { display: flex; align-items: center; color: var(--ink); text-decoration: none; gap: 10px; min-width: 150px; overflow-wrap: anywhere; }
 .document-link:hover strong { text-decoration: underline; }
 .document-link small { display: block; color: var(--muted); margin-top: 3px; }
 .file-icon { display: grid; place-items: center; width: 34px; height: 37px; color: var(--accent); background: var(--tint); border-radius: 7px; flex: none; }
@@ -173,7 +174,7 @@ tbody tr:last-child td { border-bottom: 0; }
   .workspace { grid-template-columns: minmax(0, 1fr); }
   .sidebar { position: static; height: auto; padding: 13px 16px; gap: 13px; }
   .sidebar nav { display: flex; flex-wrap: wrap; }
-  .sidebar nav button { width: auto; }
+  .sidebar nav a { width: auto; }
   .sidebar-bottom { display: none; }
   .main { padding-top: 18px; }
   .records thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
