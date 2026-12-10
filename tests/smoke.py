@@ -57,6 +57,20 @@ def verify_rate_limit(path, method, usual_status):
     raise AssertionError(f"Gateway did not rate-limit {path}")
 
 
+def verify_browser_security():
+    with urlopen(BASE + "/", timeout=10) as response:
+        assert "'sha256-" in response.headers["Content-Security-Policy"]
+        assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
+    cross_site = Request(BASE + "/api/auth/login", b"{}", {
+        "Content-Type": "application/json", "Sec-Fetch-Site": "cross-site",
+    })
+    try:
+        with urlopen(cross_site, timeout=10) as response:
+            raise AssertionError(f"Cross-site write returned {response.status}")
+    except HTTPError as error:
+        assert error.code == 403
+
+
 def verify_accounts(admin, viewer):
     username = "account" + uuid4().hex
     password = "Disposable123!"
@@ -166,6 +180,7 @@ def verify_approvals(admin, editor, viewer):
 
 
 def main():
+    verify_browser_security()
     assert call("/api/health")["status"] == "ok"
     assert call("/v3/api-docs")["openapi"].startswith("3.0")
     call("/api/documents", expected=401)

@@ -50,7 +50,7 @@ export async function request<T>(path: string, token = '', options: RequestInit 
   const headers = new Headers(options.headers);
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (typeof options.body === 'string') headers.set('Content-Type', 'application/json');
-  const response = await fetch(`/api${path}`, { ...options, headers, cache: 'no-store' });
+  const response = await fetch(`/api${path}`, { ...options, headers, cache: 'no-store', credentials: 'omit' });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     if (response.status === 401 && token) window.dispatchEvent(new Event('dms-session-expired'));
@@ -65,7 +65,7 @@ export async function request<T>(path: string, token = '', options: RequestInit 
 
 export async function download(token: string, id: string, revision: Revision) {
   const response = await fetch(`/api/documents/${id}/versions/${revision.version}/download`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}` }, credentials: 'omit',
   });
   if (response.status === 401) window.dispatchEvent(new Event('dms-session-expired'));
   if (!response.ok) throw new Error('Download failed.');

@@ -87,6 +87,9 @@ class Accounts {
         var expires = now.plusHours(4);
         if (credential.expiresAt() != null && credential.expiresAt().isBefore(expires)) expires = credential.expiresAt();
         if (!expires.isAfter(now)) throw invalidLogin();
+        if (passwords.upgradeEncoding(credential.hash())) {
+            db.update("UPDATE accounts SET password_hash = ? WHERE username = ?", passwords.encode(form.password()), user.username());
+        }
         var session = UUID.randomUUID();
         db.update("DELETE FROM login_sessions WHERE expires_at <= ?", now);
         db.update("INSERT INTO login_sessions VALUES (?, ?, ?)", session, user.username(), expires);

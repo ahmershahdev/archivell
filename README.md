@@ -54,7 +54,7 @@ Use **Deactivate my account** to close your account. Admins can also deactivate 
 
 Usernames are trimmed, normalized to lowercase, and checked for uniqueness in PostgreSQL. A duplicate or retired username returns HTTP 409. Documents, permissions, and audit records reference the underlying account identity, so changing a username preserves ownership and access.
 
-The application starts with an empty library. The Docker volume preserves files and history across restarts. Run `docker compose down` to stop the local stack. To start with a custom admin on a fresh database, set `DMS_DEMO=false`, choose a database password and signing secret of at least 32 bytes, and set `DMS_ADMIN_PASSWORD` in `.env`.
+The application starts with an empty library. The Docker volume preserves files and history across restarts. Run `docker compose down` to stop the local stack. Demo mode generates a signing key at startup if no key is configured. To start with a custom admin on a fresh database, set `DMS_DEMO=false`, supply a unique database password and a random signing secret of at least 32 bytes, and set `DMS_ADMIN_PASSWORD` in `.env`.
 
 ## Tests
 
