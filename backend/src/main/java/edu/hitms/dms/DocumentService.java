@@ -121,7 +121,8 @@ class DocumentService {
             """, (row, index) -> readRevision(row, true), id, permissions.edit());
         var grants = permissions.manage() ? db.query("""
             SELECT a.login_name, g.can_edit FROM document_access g JOIN accounts a ON a.username = g.username
-            WHERE g.document_id = ? AND a.disabled_at IS NULL ORDER BY a.login_name
+            WHERE g.document_id = ? AND a.disabled_at IS NULL
+            AND (a.expires_at IS NULL OR a.expires_at > statement_timestamp()) ORDER BY a.login_name
             """, (row, index) -> new Grant(row.getString("login_name"), row.getBoolean("can_edit")), id) : List.<Grant>of();
         audit.record("VIEW", person, id, "");
         return new Detail(summary(doc, permissions), versions, grants);
@@ -241,7 +242,8 @@ class DocumentService {
         var doc = lock(id);
         require(readable(doc, person).manage());
         var account = db.query("""
-            SELECT username, role FROM accounts WHERE login_name = lower(?) AND disabled_at IS NULL FOR SHARE
+            SELECT username, role FROM accounts WHERE login_name = lower(?) AND disabled_at IS NULL
+            AND (expires_at IS NULL OR expires_at > statement_timestamp()) FOR SHARE
             """, (row, index) -> new Accounts.Person(row.getString("username"), Accounts.Role.valueOf(row.getString("role"))),
             username).stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Account not found"));
         if (account.username().equals(doc.owner)) throw new ResponseStatusException(BAD_REQUEST, "The owner already has access");

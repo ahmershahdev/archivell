@@ -1,5 +1,5 @@
 export type Role = 'ADMIN' | 'EDITOR' | 'VIEWER';
-export type Account = { username: string; role: Role };
+export type Account = { username: string; role: Role; expiresAt: string | null };
 export type Session = { token: string; account: Account };
 export type Permissions = { read: boolean; edit: boolean; manage: boolean };
 export type Metadata = { title: string; tags: string; restricted: boolean; requiresApproval?: boolean };
