@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowDownToLine, ChevronLeft, ChevronRight, FileText, FolderClosed, History, Layers3,
-  LockKeyhole, LogOut, Plus, Search, ShieldCheck, SlidersHorizontal, Users, X } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Eye, EyeOff, FileText, FolderClosed, History,
+  LockKeyhole, LogOut, Moon, Plus, Search, ShieldCheck, SlidersHorizontal, Sun, Users, X } from 'lucide-react';
 import { dateTime, errorMessage, fileTypes, request } from './api';
 import type { Account, AuditEntry, DocumentPage, DocumentSummary, Role, Session } from './api';
 import { DocumentPanel, UploadDialog } from './DocumentPanel';
@@ -10,8 +10,20 @@ type View = 'documents' | 'audit' | 'accounts';
 const initialFilters = { tag: '', author: '', format: '', from: '', to: '' };
 
 function Brand() {
-  return <div className="brand"><span className="brand-icon"><Layers3 size={21} /></span>
-    <div><strong>Document Library</strong><small>HITMS Workspace</small></div></div>;
+  return <a className="brand" href="/"><img className="brand-icon" src="/archivell.svg" alt="" width="40" height="40" />
+    <strong>Archivell</strong></a>;
+}
+
+function PasswordInput({ name = 'password', autoComplete, placeholder, minLength, maxLength }: {
+  name?: string; autoComplete: string; placeholder: string; minLength?: number; maxLength?: number;
+}) {
+  const [visible, setVisible] = useState(false);
+  return <div className="password-field">
+    <label>Password<input name={name} type={visible ? 'text' : 'password'} autoComplete={autoComplete}
+      placeholder={placeholder} minLength={minLength} maxLength={maxLength} required /></label>
+    <button type="button" className="icon-button" aria-label={visible ? 'Hide password' : 'Show password'}
+      onClick={() => setVisible(!visible)}>{visible ? <EyeOff /> : <Eye />}</button>
+  </div>;
 }
 
 function SignIn({ onLogin, initialError }: { onLogin: (session: Session) => void; initialError: string }) {
@@ -33,13 +45,21 @@ function SignIn({ onLogin, initialError }: { onLogin: (session: Session) => void
     }
   }
   return <main className="sign-in">
-    <div className="sign-in-brand"><Brand /></div>
+    <section className="sign-in-aside">
+      <Brand />
+      <div className="sign-in-copy">
+        <p>Document workspace</p>
+        <h1>Every version<br />accounted for.</h1>
+        <span>Search, share and restore documents from one workspace.</span>
+      </div>
+      <div className="sign-in-security"><ShieldCheck size={17} />Access controls and activity history</div>
+    </section>
     <form className="sign-in-card stack" onSubmit={submit}>
       <span className="feature-icon"><LockKeyhole size={23} /></span>
-      <header><h1>Sign in</h1><p>Access your workspace and document history.</p></header>
+      <header><h2>Sign in</h2><p>Use your Archivell workspace account.</p></header>
       {error && <p className="error" role="alert">{error}</p>}
-      <label>Username<input name="username" autoComplete="username" required autoFocus /></label>
-      <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+      <label>Username<input name="username" placeholder="Enter your username" autoComplete="username" required autoFocus /></label>
+      <PasswordInput autoComplete="current-password" placeholder="Enter your password" />
       <button className="primary" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
     </form>
   </main>;
@@ -92,6 +112,7 @@ function Documents({ session }: { session: Session }) {
         {(['tag', 'author', 'from', 'to'] as const).map(name => <label key={name}>
           {{ tag: 'Tag', author: 'Owner', from: 'Uploaded from', to: 'Uploaded to' }[name]}
           <input type={name === 'from' || name === 'to' ? 'date' : 'text'} value={filters[name]}
+            placeholder={name === 'tag' ? 'e.g. finance' : name === 'author' ? 'e.g. editor' : undefined}
             onChange={event => { setFilters({ ...filters, [name]: event.target.value }); setPage(0); setLoading(true); }} />
         </label>)}
         <label>Format<select value={filters.format} onChange={event => {
@@ -186,8 +207,8 @@ function Accounts({ token }: { token: string }) {
       <h2>Add an account</h2>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="account-form">
-        <label>Username<input name="username" minLength={3} maxLength={80} required /></label>
-        <label>Password<input name="password" type="password" minLength={10} maxLength={72} autoComplete="new-password" required /></label>
+        <label>Username<input name="username" placeholder="Choose a username" minLength={3} maxLength={80} required /></label>
+        <PasswordInput minLength={10} maxLength={72} autoComplete="new-password" placeholder="At least 10 characters" />
         <label>Role<select name="role">{(['VIEWER', 'EDITOR', 'ADMIN'] as Role[]).map(role => <option value={role} key={role}>{role}</option>)}</select></label>
         <button className="primary" disabled={pending || !accounts}><Plus />Add account</button>
       </div>
@@ -202,6 +223,14 @@ export default function App() {
   const [expired, setExpired] = useState('');
   const [view, setView] = useState<View>('documents');
   const [signOutError, setSignOutError] = useState('');
+  const [dark, setDark] = useState(() => {
+    const saved = localStorage.getItem('archivell-theme');
+    return saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  }, [dark]);
 
   useEffect(() => {
     function expire() {
@@ -239,7 +268,7 @@ export default function App() {
             onClick={() => setView('accounts')}><Users />Accounts</button>
         </>}
       </nav>
-      <div className="sidebar-bottom"><a href="/swagger-ui/index.html" target="_blank" rel="noreferrer"><ArrowDownToLine size={16} />API documentation</a>
+      <div className="sidebar-bottom"><a href="/swagger-ui/index.html" target="_blank" rel="noreferrer"><ArrowUpRight size={16} />API documentation</a>
         <div className="account-chip"><span className="avatar">{session.account.username.slice(0, 2).toUpperCase()}</span>
           <span><strong>{session.account.username}</strong><small>{session.account.role.toLowerCase()}</small></span>
           <button className="icon-button" onClick={() => void signOut(session.token)} aria-label="Sign out" title="Sign out"><LogOut size={18} /></button>
@@ -247,7 +276,10 @@ export default function App() {
       </div>
     </aside>
     <main className="main">
-      <div className="topline"><ShieldCheck size={16} />HITMS Workspace</div>
+      <div className="topline"><span>Workspace</span><button className="icon-button" title={dark ? 'Use light theme' : 'Use dark theme'}
+        aria-label={dark ? 'Use light theme' : 'Use dark theme'} onClick={() => {
+          localStorage.setItem('archivell-theme', dark ? 'light' : 'dark'); setDark(!dark);
+        }}>{dark ? <Sun /> : <Moon />}</button></div>
       {signOutError && <div className="error" role="alert">{signOutError}<button aria-label="Dismiss error" onClick={() => setSignOutError('')}><X size={16} /></button></div>}
       {view === 'documents' && <Documents session={session} />}
       {view === 'audit' && <Audit token={session.token} />}

@@ -48,7 +48,9 @@ export async function request<T>(path: string, token = '', options: RequestInit 
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     if (response.status === 401 && token) window.dispatchEvent(new Event('dms-session-expired'));
-    const fallback = response.status === 413 ? 'The file exceeds 10 MB.' : response.statusText;
+    const fallback = response.status === 413 ? 'The file exceeds 10 MB.'
+      : response.status === 429 ? 'Too many sign-in attempts. Try again in a minute.'
+      : response.statusText;
     throw new ApiError(response.status, body.message || body.detail || fallback || 'Request failed.');
   }
   if (response.status === 204) return undefined as T;
