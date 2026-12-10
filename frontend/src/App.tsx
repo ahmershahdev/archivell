@@ -179,6 +179,25 @@ function Accounts({ session }: { session: Session }) {
   const [role, setRole] = useState<Role>('VIEWER');
   const [selected, setSelected] = useState<string>();
   const [notice, setNotice] = useState('');
+  const [username, setUsername] = useState('');
+  const [check, setCheck] = useState<{ name: string; available?: boolean }>();
+  const normalized = username.trim().toLowerCase();
+  const validUsername = /^[a-z0-9][a-z0-9_.-]{2,79}$/.test(normalized);
+  const availability = check?.name === normalized ? check : undefined;
+  useEffect(() => {
+    if (!validUsername) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      request<{ available: boolean }>(`/accounts/availability?username=${encodeURIComponent(normalized)}`,
+        token, { signal: controller.signal })
+        .then(result => setCheck({ name: normalized, available: result.available }))
+        .catch(() => { if (!controller.signal.aborted) setCheck({ name: normalized }); });
+    }, 350);
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [normalized, token, validUsername]);
   useEffect(() => {
     const controller = new AbortController();
     request<Account[]>('/accounts', token, { signal: controller.signal }).then(setAccounts)
@@ -193,10 +212,15 @@ function Accounts({ session }: { session: Session }) {
     setError('');
     setPending(true);
     try {
+      if (data.expiresAt) data.expiresAt = new Date(String(data.expiresAt)).toISOString();
+      else delete data.expiresAt;
       const account = await request<Account>('/accounts', token, { method: 'POST', body: JSON.stringify(data) });
       setAccounts(previous => [...(previous ?? []), account].sort((a, b) => a.username.localeCompare(b.username)));
       form.reset();
+      setUsername('');
+      setCheck(undefined);
       setRole('VIEWER');
+      setNotice(`${account.username} was created.`);
     } catch (error) {
       setError(errorMessage(error));
     } finally {
@@ -209,11 +233,21 @@ function Accounts({ session }: { session: Session }) {
       <h2>Add an account</h2>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="account-form">
-        <label>Username<input name="username" placeholder="Choose a username" minLength={3} maxLength={80} required /></label>
+        <label>Username<input name="username" placeholder="Choose a username" minLength={3} maxLength={80}
+          value={username} onChange={event => setUsername(event.target.value)}
+          aria-describedby="username-availability" autoComplete="off" required />
+          <small id="username-availability" role="status">{!username || !validUsername
+            ? 'Use 3–80 letters, numbers, dots, dashes or underscores.'
+            : !availability ? 'Checking username…'
+            : availability.available === true ? 'Username available.'
+            : availability.available === false ? 'Username already in use or reserved.'
+            : 'Will check availability when you submit.'}</small></label>
         <PasswordInput minLength={10} maxLength={72} autoComplete="new-password" placeholder="At least 10 characters" />
         <Dropdown label="Role" name="role" value={role} onChange={value => setRole(value as Role)}
           options={[{ value: 'VIEWER', label: 'Viewer' }, { value: 'EDITOR', label: 'Editor' }, { value: 'ADMIN', label: 'Admin' }]} />
-        <button className="primary" disabled={pending || !accounts}><Plus />Add account</button>
+        {role !== 'ADMIN' && <label>Access expires (optional)<input name="expiresAt" type="datetime-local" />
+          <small>Uses your device’s local time.</small></label>}
+        <button className="primary" type="submit" disabled={pending || !accounts || !validUsername || availability?.available === false}><Plus />Add account</button>
       </div>
     </form></section>
     {selected && <DeactivateAccount key={selected} token={token} username={selected} self={false}
@@ -223,9 +257,10 @@ function Accounts({ session }: { session: Session }) {
         setSelected(undefined);
       }} />}
     {notice && <p className="inset" role="status">{notice}</p>}
-    <section className="surface table-scroll"><table className="records"><thead><tr><th>Username</th><th>Role</th><th>Account access</th></tr></thead>
+    <section className="surface table-scroll"><table className="records"><thead><tr><th>Username</th><th>Role</th><th>Expires</th><th>Account access</th></tr></thead>
       <tbody>{accounts?.map(account => <tr key={account.username}><td>{account.username}</td>
         <td data-label="Role"><span className={`pill pill-${account.role.toLowerCase()}`}>{account.role.toLowerCase()}</span></td>
+        <td data-label="Expires">{account.expiresAt ? dateTime(account.expiresAt) : 'No expiry'}</td>
         <td data-label="Access">{account.username === session.account.username
           ? <WorkspaceLink className="plain" href={pages.settings}>My account</WorkspaceLink>
           : <button className="plain danger-text" type="button" onClick={() => setSelected(account.username)}

@@ -2,6 +2,8 @@
 import concurrent.futures
 import json
 import os
+from datetime import datetime, timedelta, timezone
+from time import sleep
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -59,6 +61,9 @@ def verify_accounts(admin, viewer):
     username = "account" + uuid4().hex
     password = "Disposable123!"
     form = {"username": username, "password": password, "role": "EDITOR"}
+    availability = "/api/accounts/availability?" + urlencode({"username": username.upper()})
+    assert call(availability, token=admin) == {"available": True}
+    call(availability, token=viewer, expected=403)
 
     def create(status):
         return call("/api/accounts", "POST", admin, form, expected=status)
@@ -67,6 +72,7 @@ def verify_accounts(admin, viewer):
         results = [future.result() for future in [workers.submit(create, (201, 409)) for _ in range(2)]]
         assert sum(result.get("username") == username for result in results) == 1
         assert sum(result.get("status") == 409 for result in results) == 1
+    assert call(availability, token=admin) == {"available": False}
     call("/api/accounts", "POST", admin, {**form, "username": username.upper()}, expected=409)
     token = login(username, password)
     second_token = login(username, password)
@@ -87,6 +93,7 @@ def verify_accounts(admin, viewer):
         call(path, token=second_token, expected=401)
         call("/api/auth/login", "POST", payload={"username": username, "password": password}, expected=401)
         call("/api/accounts", "POST", admin, form, expected=409)
+        assert call(availability, token=admin) == {"available": False}
         call("/api/auth/login", "POST", payload={"username": renamed, "password": password}, expected=401)
         replacement = login(renamed, "Replacement123!")
         detail = call(path, token=replacement)
@@ -101,6 +108,21 @@ def verify_accounts(admin, viewer):
         call(path, "DELETE", admin, expected=204)
         if active_name:
             call(f"/api/accounts/{active_name}/deactivate", "POST", admin, {"currentPassword": "AdminDemo123!"}, expected=204)
+
+
+def verify_expiry(admin):
+    username = "temporary" + uuid4().hex
+    credentials = {"username": username, "password": "Temporary123!"}
+    expires = datetime.now(timezone.utc) + timedelta(seconds=5)
+    form = {**credentials, "role": "VIEWER", "expiresAt": expires.isoformat()}
+    call("/api/accounts", "POST", admin, {**form, "role": "ADMIN"}, expected=400)
+    call("/api/accounts", "POST", admin, form, expected=201)
+    token = login(**credentials)
+    call("/api/documents", token=token)
+    sleep(max(0.0, (expires - datetime.now(timezone.utc)).total_seconds()) + 0.2)
+    call("/api/documents", token=token, expected=401)
+    call("/api/auth/login", "POST", payload=credentials, expected=401)
+    assert call("/api/accounts/availability?username=" + username, token=admin) == {"available": False}
 
 
 def verify_approvals(admin, editor, viewer):
@@ -187,6 +209,7 @@ def main():
         assert {"UPLOAD", "ADD_VERSION", "RESTORE", "GRANT_ACCESS", "REVOKE_ACCESS", "DOWNLOAD"} <= actions
         verify_approvals(admin, editor, viewer)
         verify_accounts(admin, viewer)
+        verify_expiry(admin)
     finally:
         call(path, "DELETE", editor, expected=204)
         call(path, token=editor, expected=404)

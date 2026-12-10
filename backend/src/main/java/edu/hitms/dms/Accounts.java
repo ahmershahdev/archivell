@@ -39,12 +39,14 @@ class Accounts {
     record Person(String username, Role role) {
         boolean admin() { return role == Role.ADMIN; }
     }
-    record Profile(String username, Role role) {}
-    record Credential(Person person, String loginName, String hash) {
-        Profile profile() { return new Profile(loginName, person.role()); }
+    record Profile(String username, Role role, OffsetDateTime expiresAt) {}
+    record Credential(Person person, String loginName, String hash, OffsetDateTime expiresAt) {
+        Profile profile() { return new Profile(loginName, person.role(), expiresAt); }
     }
     record Login(@NotBlank @Size(max = 80) String username, @NotBlank @Size(max = 72) String password) {}
-    record NewAccount(@NotBlank @Size(max = 80) String username, @NotBlank @Size(max = 72) String password, @NotNull Role role) {}
+    record NewAccount(@NotBlank @Size(max = 80) String username, @NotBlank @Size(max = 72) String password,
+                      @NotNull Role role, OffsetDateTime expiresAt) {}
+    record Availability(boolean available) {}
     record CredentialChange(@NotBlank @Size(max = 72) String currentPassword,
                             @Size(max = 80) String username, @Size(max = 72) String newPassword) {}
     record Reauthenticate(@NotBlank @Size(max = 72) String currentPassword) {}
@@ -83,6 +85,8 @@ class Accounts {
         var user = credential.person();
         var now = OffsetDateTime.now(ZoneOffset.UTC);
         var expires = now.plusHours(4);
+        if (credential.expiresAt() != null && credential.expiresAt().isBefore(expires)) expires = credential.expiresAt();
+        if (!expires.isAfter(now)) throw invalidLogin();
         var session = UUID.randomUUID();
         db.update("DELETE FROM login_sessions WHERE expires_at <= ?", now);
         db.update("INSERT INTO login_sessions VALUES (?, ?, ?)", session, user.username(), expires);
@@ -108,8 +112,23 @@ class Accounts {
     List<Profile> list(@AuthenticationPrincipal Jwt jwt) {
         var actor = person(jwt);
         if (actor.role() == Role.VIEWER) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        return db.query("SELECT login_name, role FROM accounts WHERE disabled_at IS NULL ORDER BY login_name",
-            (row, index) -> new Profile(row.getString("login_name"), Role.valueOf(row.getString("role"))));
+        return db.query("""
+            SELECT login_name, role, expires_at FROM accounts
+            WHERE disabled_at IS NULL AND (expires_at IS NULL OR expires_at > statement_timestamp()) ORDER BY login_name
+            """, (row, index) -> new Profile(row.getString("login_name"), Role.valueOf(row.getString("role")),
+                row.getObject("expires_at", OffsetDateTime.class)));
+    }
+
+    @GetMapping("/api/accounts/availability")
+    @SecurityRequirement(name = "bearerAuth")
+    Availability availability(@AuthenticationPrincipal Jwt jwt, @RequestParam String username) {
+        requireAdmin(person(jwt));
+        var name = validName(username);
+        var occupied = db.queryForObject("""
+            SELECT EXISTS (SELECT 1 FROM accounts WHERE login_name = ?
+                           UNION ALL SELECT 1 FROM retired_login_names WHERE login_name = ?)
+            """, Boolean.class, name, name);
+        return new Availability(!Boolean.TRUE.equals(occupied));
     }
 
     @PostMapping("/api/accounts")
@@ -120,10 +139,13 @@ class Accounts {
         var actor = lockedActor(jwt).person();
         requireAdmin(actor);
         var name = validName(form.username());
-        if (insert(UUID.randomUUID().toString(), name, form.password(), form.role()) == 0) throw duplicateName();
+        if (form.expiresAt() != null && (form.role() == Role.ADMIN || !form.expiresAt().isAfter(OffsetDateTime.now()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Set a future expiry for an editor or viewer only");
+        }
+        if (insert(UUID.randomUUID().toString(), name, form.password(), form.role(), form.expiresAt()) == 0) throw duplicateName();
         rejectRetiredName(name);
         audit.record("CREATE_ACCOUNT", actor, null, name + " (" + form.role() + ")");
-        return new Profile(name, form.role());
+        return new Profile(name, form.role(), form.expiresAt());
     }
 
     @PatchMapping("/api/account/credentials")
@@ -186,11 +208,11 @@ class Accounts {
     ApplicationRunner bootstrap(@Value("${dms.demo}") boolean demo, @Value("${dms.admin-password}") String admin) {
         return args -> {
             if (demo) {
-                insert("admin", "admin", "AdminDemo123!", Role.ADMIN);
-                insert("editor", "editor", "EditorDemo123!", Role.EDITOR);
-                insert("viewer", "viewer", "ViewerDemo123!", Role.VIEWER);
+                insert("admin", "admin", "AdminDemo123!", Role.ADMIN, null);
+                insert("editor", "editor", "EditorDemo123!", Role.EDITOR, null);
+                insert("viewer", "viewer", "ViewerDemo123!", Role.VIEWER, null);
             } else if (activeAdmins() == 0) {
-                if (admin.isBlank() || insert("admin", "admin", admin, Role.ADMIN) == 0) {
+                if (admin.isBlank() || insert("admin", "admin", admin, Role.ADMIN, null) == 0) {
                     throw new IllegalStateException("Set DMS_ADMIN_PASSWORD to create the initial admin account");
                 }
             }
@@ -266,10 +288,14 @@ class Accounts {
     }
 
     private Credential readCredential(String predicate, String value, boolean lock) {
-        var sql = "SELECT username, login_name, role, password_hash FROM accounts WHERE disabled_at IS NULL AND "
+        var sql = """
+            SELECT username, login_name, role, password_hash, expires_at FROM accounts
+            WHERE disabled_at IS NULL AND (expires_at IS NULL OR expires_at > statement_timestamp()) AND
+            """
             + predicate + (lock ? " FOR UPDATE" : "");
         return db.query(sql, (row, index) -> new Credential(new Person(row.getString("username"),
-            Role.valueOf(row.getString("role"))), row.getString("login_name"), row.getString("password_hash")), value)
+            Role.valueOf(row.getString("role"))), row.getString("login_name"), row.getString("password_hash"),
+            row.getObject("expires_at", OffsetDateTime.class)), value)
             .stream().findFirst().orElse(null);
     }
 
@@ -280,10 +306,11 @@ class Accounts {
         return passwords.encode(password);
     }
 
-    private int insert(String id, String loginName, String password, Role role) {
+    private int insert(String id, String loginName, String password, Role role, OffsetDateTime expiresAt) {
         return db.update("""
-            INSERT INTO accounts (username, login_name, password_hash, role) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING
-            """, id, loginName, encodePassword(password), role.name());
+            INSERT INTO accounts (username, login_name, password_hash, role, expires_at) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT DO NOTHING
+            """, id, loginName, encodePassword(password), role.name(), expiresAt);
     }
 
     private static String validName(String value) {

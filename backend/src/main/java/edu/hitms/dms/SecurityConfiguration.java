@@ -67,6 +67,7 @@ class SecurityConfiguration {
                     SELECT EXISTS (
                         SELECT 1 FROM login_sessions s JOIN accounts a ON a.username = s.username
                         WHERE s.id = ? AND s.username = ? AND s.expires_at > ? AND a.disabled_at IS NULL
+                        AND (a.expires_at IS NULL OR a.expires_at > statement_timestamp())
                     )
                     """, Boolean.class, id, jwt.getSubject(), now);
                 if (Boolean.TRUE.equals(active)) return OAuth2TokenValidatorResult.success();
