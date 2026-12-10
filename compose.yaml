@@ -14,6 +14,10 @@ services:
       retries: 20
   processor:
     build: ./processor
+  scanner:
+    image: clamav/clamav:stable
+    volumes:
+      - signatures:/var/lib/clamav
   api:
     build: ./backend
     environment:
@@ -29,10 +33,14 @@ services:
       processor:
         condition: service_started
   web:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        ARCHIVELL_SITE_URL: ${ARCHIVELL_SITE_URL:-}
     ports:
       - "127.0.0.1:${DMS_PORT:-8080}:80"
     depends_on:
       - api
 volumes:
   documents:
+  signatures:

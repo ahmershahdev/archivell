@@ -62,7 +62,6 @@ class SecurityConfiguration {
                     """, Boolean.class, id, jwt.getSubject(), now);
                 if (Boolean.TRUE.equals(active)) return OAuth2TokenValidatorResult.success();
             } catch (IllegalArgumentException | NullPointerException ignored) {
-                // Reject signed tokens that lack a valid session identifier.
             }
             return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Session expired", null));
         });
@@ -76,7 +75,6 @@ class SecurityConfiguration {
 
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {
-        // API credentials are explicitly supplied in the Authorization header.
         return http.csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(rules -> rules
