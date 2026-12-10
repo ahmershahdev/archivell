@@ -43,7 +43,7 @@ jobs:
       - name: Verify document workflows
         run: |
           timeout 240 bash -c 'until curl -fsS http://localhost:8080/api/health && docker compose exec -T scanner clamdscan --ping 1 >/dev/null 2>&1; do sleep 5; done'
-          python tests/smoke.py
+          DMS_VERIFY_RATE_LIMITS=1 python tests/smoke.py
       - name: Show service log on failure
         if: failure()
         run: docker compose logs --tail 70
