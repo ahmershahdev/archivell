@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowUpRight, ChevronLeft, ChevronRight, Eye, EyeOff, FileText, FolderClosed, History,
+import { ArrowUpRight, ChevronLeft, ChevronRight, ClipboardCheck, Eye, EyeOff, FileText, FolderClosed, History,
   LockKeyhole, LogOut, Moon, Plus, Search, ShieldCheck, SlidersHorizontal, Sun, Users } from 'lucide-react';
 import { dateTime, errorMessage, fileTypes, request } from './api';
 import type { Account, AuditEntry, DocumentPage, Role, Session } from './api';
 import { DocumentPanel, UploadDialog } from './DocumentPanel';
 import { Dropdown } from './Dropdown';
+import { Approvals } from './Approvals';
 import { documentPath, navigate, pages, useWorkspaceRoute, WorkspaceLink } from './routes';
 
 const initialFilters = { tag: '', author: '', format: '', from: '', to: '' };
@@ -153,6 +154,7 @@ function Documents({ session, documentId }: { session: Session; documentId?: str
       setUpload(false); navigate(documentPath(doc.id, doc.title)); refresh();
     }} />}
     {documentId && <DocumentPanel key={documentId} token={session.token} id={documentId}
+      account={session.account}
       onClose={() => navigate(pages.documents)} onChanged={refresh}
       onResolved={doc => navigate(documentPath(doc.id, doc.title), true)} />}
   </>;
@@ -276,6 +278,8 @@ export default function App() {
         <WorkspaceLink className={view === 'documents' ? 'selected' : ''} aria-current={view === 'documents' ? 'page' : undefined}
           href={pages.documents}><FolderClosed />Documents</WorkspaceLink>
         {session.account.role === 'ADMIN' && <>
+          <WorkspaceLink className={view === 'approvals' ? 'selected' : ''} aria-current={view === 'approvals' ? 'page' : undefined}
+            href={pages.approvals}><ClipboardCheck />Approvals</WorkspaceLink>
           <WorkspaceLink className={view === 'audit' ? 'selected' : ''} aria-current={view === 'audit' ? 'page' : undefined}
             href={pages.audit}><History />Audit log</WorkspaceLink>
           <WorkspaceLink className={view === 'accounts' ? 'selected' : ''} aria-current={view === 'accounts' ? 'page' : undefined}
@@ -297,7 +301,8 @@ export default function App() {
       {view === 'documents' && <Documents session={session} documentId={id} />}
       {view === 'audit' && session.account.role === 'ADMIN' && <Audit token={session.token} />}
       {view === 'accounts' && session.account.role === 'ADMIN' && <Accounts token={session.token} />}
-      {view !== 'documents' && (session.account.role !== 'ADMIN' || ![pages.audit, pages.accounts].some(page => page === path)) &&
+      {view === 'approvals' && session.account.role === 'ADMIN' && <Approvals session={session} />}
+      {view !== 'documents' && (session.account.role !== 'ADMIN' || ![pages.audit, pages.accounts, pages.approvals].some(page => page === path)) &&
         <section className="surface empty"><h1>Page unavailable</h1><p>This page may have moved or require a different role.</p>
           <WorkspaceLink className="plain" href={pages.documents}>Back to documents</WorkspaceLink></section>}
     </main>

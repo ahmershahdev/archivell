@@ -2,12 +2,13 @@ export type Role = 'ADMIN' | 'EDITOR' | 'VIEWER';
 export type Account = { username: string; role: Role };
 export type Session = { token: string; account: Account };
 export type Permissions = { read: boolean; edit: boolean; manage: boolean };
-export type Metadata = { title: string; tags: string; restricted: boolean };
+export type Metadata = { title: string; tags: string; restricted: boolean; requiresApproval?: boolean };
 export type DocumentSummary = Metadata & {
   id: string;
   owner: string;
   format: string;
   currentVersion: number;
+  requiresApproval: boolean;
   updatedAt: string;
   permissions: Permissions;
 };
@@ -21,7 +22,12 @@ export type Revision = {
   author: string;
   createdAt: string;
   restoredFrom: number | null;
+  status: 'PUBLISHED' | 'PENDING' | 'CHANGES_REQUESTED';
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
 };
+export type PendingReview = { documentId: string; title: string; version: number; author: string; submittedAt: string };
 export type Grant = { username: string; canEdit: boolean };
 export type DocumentDetail = { document: DocumentSummary; revisions: Revision[]; grants: Grant[] };
 export type DocumentPage = { items: DocumentSummary[]; hasMore: boolean };
