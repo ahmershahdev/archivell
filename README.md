@@ -32,6 +32,18 @@ Once [the API health endpoint](http://localhost:8080/api/health) returns `{"stat
 3. Use **Access** to grant the viewer read access. Sign out and use the viewer account to find the file by tag or by a word inside it.
 4. Sign in as the admin and open **Audit trail** to review those actions.
 
+## Approval workflow
+
+The first upload becomes the published version. New documents created in the workspace require review for later revisions by default. An admin can change this policy for an existing document when its review queue is empty.
+
+1. As an editor, open a review-enabled document, choose **New version**, and submit a replacement file.
+2. As an admin, open **Approvals** and select the document. Download the pending file if needed. Approve and publish it or request changes with a review note.
+3. As the editor, review the decision in the version history. After a request for changes, upload a corrected revision.
+
+Viewers keep access to published versions during review. Drafts and returned revisions are visible to people who can edit the document. A review-enabled restore is submitted for approval, and admins need another admin to review their own submissions.
+
+Use **Sign out** in the workspace header. Documents, accounts, audit logs and approvals have direct workspace URLs. Public offline assets are refreshed with each deployment. Session data, audit records and document contents are fetched from the server and excluded from the offline cache.
+
 The application starts with an empty library. The Docker volume preserves files and history across restarts. Run `docker compose down` to stop the local stack. To start with a custom admin on a fresh database, set `DMS_DEMO=false`, choose a database password and signing secret of at least 32 bytes, and set `DMS_ADMIN_PASSWORD` in `.env`.
 
 ## Tests
