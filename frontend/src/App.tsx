@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowUpRight, ChevronLeft, ChevronRight, ClipboardCheck, Eye, EyeOff, FileText, FolderClosed, History,
+import { ArrowUpRight, ChevronLeft, ChevronRight, ClipboardCheck, FileText, FolderClosed, History,
   LockKeyhole, LogOut, Moon, Plus, Search, ShieldCheck, SlidersHorizontal, Sun, Users } from 'lucide-react';
 import { dateTime, errorMessage, fileTypes, request } from './api';
 import type { Account, AuditEntry, DocumentPage, Role, Session } from './api';
 import { DocumentPanel, UploadDialog } from './DocumentPanel';
 import { Dropdown } from './Dropdown';
 import { Approvals } from './Approvals';
+import { AccountSettings, DeactivateAccount, PasswordInput } from './AccountSettings';
 import { documentPath, navigate, pages, useWorkspaceRoute, WorkspaceLink } from './routes';
 
 const initialFilters = { tag: '', author: '', format: '', from: '', to: '' };
@@ -16,20 +17,8 @@ function Brand() {
     <strong>Archivell</strong></a>;
 }
 
-function PasswordInput({ name = 'password', autoComplete, placeholder, minLength, maxLength }: {
-  name?: string; autoComplete: string; placeholder: string; minLength?: number; maxLength?: number;
-}) {
-  const [visible, setVisible] = useState(false);
-  return <div className="password-field">
-    <label>Password<input name={name} type={visible ? 'text' : 'password'} autoComplete={autoComplete}
-      placeholder={placeholder} minLength={minLength} maxLength={maxLength} required /></label>
-    <button type="button" className="icon-button" aria-label={visible ? 'Hide password' : 'Show password'}
-      onClick={() => setVisible(!visible)}>{visible ? <EyeOff /> : <Eye />}</button>
-  </div>;
-}
-
-function SignIn({ onLogin, initialError }: { onLogin: (session: Session) => void; initialError: string }) {
-  const [error, setError] = useState(initialError);
+function SignIn({ onLogin, notice }: { onLogin: (session: Session) => void; notice: string }) {
+  const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,6 +49,7 @@ function SignIn({ onLogin, initialError }: { onLogin: (session: Session) => void
       <span className="feature-icon"><LockKeyhole size={23} /></span>
       <header><h2>Sign in</h2><p>Use your Archivell workspace account.</p></header>
       {error && <p className="error" role="alert">{error}</p>}
+      {!error && notice && <p className="panel-form" role="status">{notice}</p>}
       <label>Username<input name="username" placeholder="Enter your username" autoComplete="username" required autoFocus /></label>
       <PasswordInput autoComplete="current-password" placeholder="Enter your password" />
       <button className="primary" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
@@ -181,11 +171,14 @@ function Audit({ token }: { token: string }) {
     </section></>;
 }
 
-function Accounts({ token }: { token: string }) {
+function Accounts({ session }: { session: Session }) {
+  const { token } = session;
   const [accounts, setAccounts] = useState<Account[]>();
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [role, setRole] = useState<Role>('VIEWER');
+  const [selected, setSelected] = useState<string>();
+  const [notice, setNotice] = useState('');
   useEffect(() => {
     const controller = new AbortController();
     request<Account[]>('/accounts', token, { signal: controller.signal }).then(setAccounts)
@@ -223,9 +216,20 @@ function Accounts({ token }: { token: string }) {
         <button className="primary" disabled={pending || !accounts}><Plus />Add account</button>
       </div>
     </form></section>
-    <section className="surface table-scroll"><table><thead><tr><th>Username</th><th>Role</th></tr></thead>
+    {selected && <DeactivateAccount key={selected} token={token} username={selected} self={false}
+      onCancel={() => setSelected(undefined)} onDone={() => {
+        setAccounts(current => current?.filter(account => account.username !== selected));
+        setNotice(`${selected} was deactivated.`);
+        setSelected(undefined);
+      }} />}
+    {notice && <p className="inset" role="status">{notice}</p>}
+    <section className="surface table-scroll"><table className="records"><thead><tr><th>Username</th><th>Role</th><th>Account access</th></tr></thead>
       <tbody>{accounts?.map(account => <tr key={account.username}><td>{account.username}</td>
-        <td><span className={`pill pill-${account.role.toLowerCase()}`}>{account.role.toLowerCase()}</span></td></tr>)}</tbody></table></section></>;
+        <td data-label="Role"><span className={`pill pill-${account.role.toLowerCase()}`}>{account.role.toLowerCase()}</span></td>
+        <td data-label="Access">{account.username === session.account.username
+          ? <WorkspaceLink className="plain" href={pages.settings}>My account</WorkspaceLink>
+          : <button className="plain danger-text" type="button" onClick={() => setSelected(account.username)}
+            aria-label={`Deactivate ${account.username}`}>Deactivate</button>}</td></tr>)}</tbody></table></section></>;
 }
 
 export default function App() {
@@ -251,10 +255,16 @@ export default function App() {
     return () => window.removeEventListener('dms-session-expired', expire);
   }, []);
 
-  if (!session) return <SignIn initialError={expired} onLogin={value => {
+  if (!session) return <SignIn notice={expired} onLogin={value => {
     if (view === 'documents' && !id) navigate(pages.documents, true);
     setExpired(''); setSession(value);
   }} />;
+
+  function endSession(message: string) {
+    setSession(undefined);
+    setExpired(message);
+    navigate('/workspace/', true);
+  }
 
   async function signOut(token: string) {
     setSigningOut(true);
@@ -264,9 +274,7 @@ export default function App() {
     } catch {
       message = 'Signed out on this device. The server session could not be reached.';
     } finally {
-      setSession(undefined);
-      navigate('/workspace/', true);
-      setExpired(message);
+      endSession(message);
       setSigningOut(false);
     }
   }
@@ -291,7 +299,9 @@ export default function App() {
     </aside>
     <main className="main">
       <div className="topline"><div className="workspace-identity"><span className="avatar">{session.account.username.slice(0, 2).toUpperCase()}</span>
-        <strong>{session.account.username}</strong><span className={`pill pill-${session.account.role.toLowerCase()}`}>{session.account.role.toLowerCase()}</span>
+        <WorkspaceLink className="profile-link" href={pages.settings} aria-current={view === 'settings' ? 'page' : undefined}>
+          <strong>{session.account.username}</strong><small>My account</small>
+        </WorkspaceLink><span className={`pill pill-${session.account.role.toLowerCase()}`}>{session.account.role.toLowerCase()}</span>
       </div><div className="workspace-actions"><button className="icon-button" title={dark ? 'Use light theme' : 'Use dark theme'}
         aria-label={dark ? 'Use light theme' : 'Use dark theme'} onClick={() => {
           localStorage.setItem('archivell-theme', dark ? 'light' : 'dark'); setDark(!dark);
@@ -300,9 +310,10 @@ export default function App() {
         <LogOut />{signingOut ? 'Signing out…' : 'Sign out'}</button></div></div>
       {view === 'documents' && <Documents session={session} documentId={id} />}
       {view === 'audit' && session.account.role === 'ADMIN' && <Audit token={session.token} />}
-      {view === 'accounts' && session.account.role === 'ADMIN' && <Accounts token={session.token} />}
+      {view === 'accounts' && session.account.role === 'ADMIN' && <Accounts session={session} />}
+      {view === 'settings' && <AccountSettings session={session} onEndSession={endSession} />}
       {view === 'approvals' && session.account.role === 'ADMIN' && <Approvals session={session} />}
-      {view !== 'documents' && (session.account.role !== 'ADMIN' || ![pages.audit, pages.accounts, pages.approvals].some(page => page === path)) &&
+      {view !== 'documents' && view !== 'settings' && (session.account.role !== 'ADMIN' || ![pages.audit, pages.accounts, pages.approvals].some(page => page === path)) &&
         <section className="surface empty"><h1>Page unavailable</h1><p>This page may have moved or require a different role.</p>
           <WorkspaceLink className="plain" href={pages.documents}>Back to documents</WorkspaceLink></section>}
     </main>

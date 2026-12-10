@@ -5,6 +5,7 @@ export const pages = {
   documents: '/workspace/documents',
   audit: '/workspace/audit-log',
   accounts: '/workspace/accounts',
+  settings: '/workspace/settings',
   approvals: '/workspace/approvals',
 } as const;
 
