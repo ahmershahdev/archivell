@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Eye, EyeOff, FileText, FolderClosed, History,
-  LockKeyhole, LogOut, Moon, Plus, Search, ShieldCheck, SlidersHorizontal, Sun, Users, X } from 'lucide-react';
+  LockKeyhole, LogOut, Moon, Plus, Search, ShieldCheck, SlidersHorizontal, Sun, Users } from 'lucide-react';
 import { dateTime, errorMessage, fileTypes, request } from './api';
 import type { Account, AuditEntry, DocumentPage, Role, Session } from './api';
 import { DocumentPanel, UploadDialog } from './DocumentPanel';
@@ -230,7 +230,7 @@ export default function App() {
   const [session, setSession] = useState<Session>();
   const [expired, setExpired] = useState('');
   const { view, id, path } = useWorkspaceRoute();
-  const [signOutError, setSignOutError] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
   const [dark, setDark] = useState(() => {
     const saved = localStorage.getItem('archivell-theme');
     return saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -255,13 +255,17 @@ export default function App() {
   }} />;
 
   async function signOut(token: string) {
+    setSigningOut(true);
+    let message = '';
     try {
-      await request('/auth/logout', token, { method: 'POST' });
+      await request('/auth/logout', token, { method: 'POST', signal: AbortSignal.timeout(4000) });
+    } catch {
+      message = 'Signed out on this device. The server session could not be reached.';
+    } finally {
       setSession(undefined);
       navigate('/workspace/', true);
-      setSignOutError('');
-    } catch (error) {
-      setSignOutError(errorMessage(error));
+      setExpired(message);
+      setSigningOut(false);
     }
   }
 
@@ -288,8 +292,8 @@ export default function App() {
         aria-label={dark ? 'Use light theme' : 'Use dark theme'} onClick={() => {
           localStorage.setItem('archivell-theme', dark ? 'light' : 'dark'); setDark(!dark);
         }}>{dark ? <Sun /> : <Moon />}</button>
-      <button className="secondary sign-out" onClick={() => void signOut(session.token)}><LogOut />Sign out</button></div></div>
-      {signOutError && <div className="error" role="alert">{signOutError}<button aria-label="Dismiss error" onClick={() => setSignOutError('')}><X size={16} /></button></div>}
+      <button className="secondary sign-out" disabled={signingOut} onClick={() => void signOut(session.token)}>
+        <LogOut />{signingOut ? 'Signing out…' : 'Sign out'}</button></div></div>
       {view === 'documents' && <Documents session={session} documentId={id} />}
       {view === 'audit' && session.account.role === 'ADMIN' && <Audit token={session.token} />}
       {view === 'accounts' && session.account.role === 'ADMIN' && <Accounts token={session.token} />}

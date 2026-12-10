@@ -57,6 +57,7 @@ button svg { width: 16px; height: 16px; flex: none; }
 .plain:hover:not(:disabled), .icon-button:hover:not(:disabled) { background: var(--tint); }
 .danger { background: #9e2926; color: #fff; }
 .danger-text { color: #982b28; }
+.connection-status { position: relative; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 15px; background: #fff4dc; color: #5b3918; font-size: .88rem; }
 .icon-button { width: 36px; height: 36px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; flex: none; }
 .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; justify-content: flex-start; }
 .brand strong { font-size: 1.32rem; letter-spacing: -.045em; }
