@@ -1,0 +1,88 @@
+package edu.hitms.dms;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.UUID;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+
+import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
+import io.swagger.v3.oas.annotations.security.SecurityScheme;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+@SecurityScheme(name = "bearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
+class SecurityConfiguration {
+    static final String ISSUER = "hitms-dms";
+
+    @Bean
+    SecretKey signingKey(@Value("${dms.jwt-secret}") String secret) {
+        var bytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length < 32) {
+            throw new IllegalArgumentException("DMS_JWT_SECRET must contain at least 32 bytes");
+        }
+        return new SecretKeySpec(bytes, "HmacSHA256");
+    }
+
+    @Bean
+    JwtEncoder jwtEncoder(SecretKey key) {
+        return new NimbusJwtEncoder(new ImmutableSecret<>(key));
+    }
+
+    @Bean
+    JwtDecoder jwtDecoder(SecretKey key, JdbcTemplate db) {
+        var decoder = NimbusJwtDecoder.withSecretKey(key).build();
+        var standard = JwtValidators.createDefaultWithIssuer(ISSUER);
+        decoder.setJwtValidator(jwt -> {
+            var result = standard.validate(jwt);
+            if (result.hasErrors()) return result;
+            try {
+                var id = UUID.fromString(jwt.getId());
+                var now = OffsetDateTime.ofInstant(Instant.now(), ZoneOffset.UTC);
+                var active = db.queryForObject("""
+                    SELECT EXISTS (SELECT 1 FROM login_sessions WHERE id = ? AND username = ? AND expires_at > ?)
+                    """, Boolean.class, id, jwt.getSubject(), now);
+                if (Boolean.TRUE.equals(active)) return OAuth2TokenValidatorResult.success();
+            } catch (IllegalArgumentException | NullPointerException ignored) {
+                // Reject signed tokens that lack a valid session identifier.
+            }
+            return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Session expired", null));
+        });
+        return decoder;
+    }
+
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    SecurityFilterChain security(HttpSecurity http) throws Exception {
+        // API credentials are explicitly supplied in the Authorization header.
+        return http.csrf(csrf -> csrf.disable())
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(rules -> rules
+                .requestMatchers("/api/auth/login", "/api/health", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
+                .anyRequest().authenticated())
+            .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> {}))
+            .build();
+    }
+}
