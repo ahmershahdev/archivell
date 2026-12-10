@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { Download, FileText, History, LockKeyhole, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { dateTime, download, errorMessage, fileTypes, request } from './api';
 import type { Account, DocumentDetail, DocumentSummary, Metadata } from './api';
+import { Dropdown } from './Dropdown';
 
 const accept = fileTypes.map(type => `.${type}`).join(',');
 
@@ -77,6 +78,8 @@ export function DocumentPanel({ token, id, onClose, onChanged }: {
   const [addingVersion, setAddingVersion] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [tab, setTab] = useState<'history' | 'access'>('history');
+  const [grantAccount, setGrantAccount] = useState('');
+  const [grantLevel, setGrantLevel] = useState('read');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -184,11 +187,14 @@ export function DocumentPanel({ token, id, onClose, onChanged }: {
         {tab === 'access' && doc.permissions.manage && <div className="stack">
           <p className="muted">{doc.restricted ? 'Owners, admins and invited accounts can open this file.' : 'Everyone in the workspace can open this file. Grants apply when access is restricted.'}</p>
           {people && <form onSubmit={addGrant} className="panel-form stack">
-            <label>Account<select name="username" required><option value="">Choose an account</option>
-              {people.filter(person => person.username !== doc.owner && person.role !== 'ADMIN')
-                .map(person => <option value={person.username} key={person.username}>{person.username} ({person.role.toLowerCase()})</option>)}</select></label>
-            <label>Permission<select name="level"><option value="read">Read</option><option value="edit">Edit</option></select></label>
-            <button className="primary" disabled={busy}>Save permission</button>
+            <Dropdown label="Account" name="username" value={grantAccount} onChange={value => {
+              setGrantAccount(value); setGrantLevel('read');
+            }} options={people.filter(person => person.username !== doc.owner && person.role !== 'ADMIN')
+              .map(person => ({ value: person.username, label: `${person.username} (${person.role.toLowerCase()})` }))} />
+            <Dropdown label="Permission" name="level" value={grantLevel} onChange={setGrantLevel}
+              options={people.find(person => person.username === grantAccount)?.role === 'EDITOR'
+                ? [{ value: 'read', label: 'Read' }, { value: 'edit', label: 'Edit' }] : [{ value: 'read', label: 'Read' }]} />
+            <button className="primary" disabled={busy || !grantAccount}>Save permission</button>
           </form>}
           {detail.grants.map(grant => <div className="grant" key={grant.username}><span><strong>{grant.username}</strong>
             <small>{grant.canEdit ? 'Edit' : 'Read'}</small></span>

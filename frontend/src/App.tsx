@@ -5,6 +5,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, Eye, EyeOff, FileText, FolderC
 import { dateTime, errorMessage, fileTypes, request } from './api';
 import type { Account, AuditEntry, DocumentPage, DocumentSummary, Role, Session } from './api';
 import { DocumentPanel, UploadDialog } from './DocumentPanel';
+import { Dropdown } from './Dropdown';
 
 type View = 'documents' | 'audit' | 'accounts';
 const initialFilters = { tag: '', author: '', format: '', from: '', to: '' };
@@ -115,21 +116,24 @@ function Documents({ session }: { session: Session }) {
             placeholder={name === 'tag' ? 'e.g. finance' : name === 'author' ? 'e.g. editor' : undefined}
             onChange={event => { setFilters({ ...filters, [name]: event.target.value }); setPage(0); setLoading(true); }} />
         </label>)}
-        <label>Format<select value={filters.format} onChange={event => {
-          setFilters({ ...filters, format: event.target.value }); setPage(0); setLoading(true);
-        }}><option value="">All formats</option>{fileTypes.map(type => <option key={type} value={type}>{type.toUpperCase()}</option>)}</select></label>
+        <Dropdown label="Format" value={filters.format} options={[{ value: '', label: 'All formats' },
+          ...fileTypes.map(type => ({ value: type, label: type.toUpperCase() }))]} onChange={format => {
+          setFilters({ ...filters, format }); setPage(0); setLoading(true);
+        }} />
         <button className="plain" onClick={() => { setFilters(initialFilters); setPage(0); setLoading(true); setReload(value => value + 1); }}>Reset</button>
       </div>}
       {error ? <p role="alert" className="error inset">{error}</p> : <>
-        {result?.items.length ? <div className="table-scroll" aria-busy={loading}><table>
+        {result?.items.length ? <div className="table-scroll" aria-busy={loading}><table className="records">
           <thead><tr><th>Document</th><th>Owner</th><th>Version</th><th>Updated</th><th>Access</th></tr></thead>
           <tbody>{result.items.map(doc => <tr key={doc.id}>
             <td><button className="document-link" onClick={() => setSelected(doc)}>
               <span className="file-icon"><FileText size={19} /></span>
               <span><strong>{doc.title}</strong><small>{[doc.format.toUpperCase(), doc.tags].filter(Boolean).join(' · ')}</small></span>
             </button></td>
-            <td>{doc.owner}</td><td><span className="pill">v{doc.currentVersion}</span></td><td>{dateTime(doc.updatedAt)}</td>
-            <td>{doc.restricted ? <span className="access-label"><LockKeyhole size={14} />Restricted</span> : 'Workspace'}</td>
+            <td data-label="Owner">{doc.owner}</td><td data-label="Version"><span className="pill">v{doc.currentVersion}</span></td>
+            <td data-label="Updated">{dateTime(doc.updatedAt)}</td>
+            <td data-label="Access">{doc.restricted
+              ? <span className="pill pill-private"><LockKeyhole size={12} />Restricted</span> : <span className="pill">Workspace</span>}</td>
           </tr>)}</tbody>
         </table></div> : <div className="empty" role="status">
           <span className="feature-icon"><FolderClosed size={25} /></span>
@@ -166,10 +170,11 @@ function Audit({ token }: { token: string }) {
   return <><header className="page-heading"><div><h1>Audit trail</h1><p>Review the 200 most recent workspace events.</p></div></header>
     <section className="surface">
       {error ? <p className="error inset" role="alert">{error}</p> : entries?.length
-        ? <div className="table-scroll"><table><thead><tr><th>Action</th><th>Account</th><th>Details</th><th>Time</th></tr></thead>
-          <tbody>{entries.map(entry => <tr key={entry.id}><td className="action">{entry.action.toLowerCase().replaceAll('_', ' ')}</td>
-            <td>{entry.actor}</td><td>{entry.detail || '—'}{entry.documentId && <small className="audit-id">{entry.documentId}</small>}</td>
-            <td>{dateTime(entry.occurredAt)}</td></tr>)}</tbody></table></div>
+        ? <div className="table-scroll"><table className="records"><thead><tr><th>Action</th><th>Account</th><th>Details</th><th>Time</th></tr></thead>
+          <tbody>{entries.map(entry => <tr key={entry.id}><td><span className="pill action">{entry.action.toLowerCase().replaceAll('_', ' ')}</span></td>
+            <td data-label="Account">{entry.actor}</td><td data-label="Details">{entry.detail || '—'}
+              {entry.documentId && <details className="audit-id"><summary>Document ID</summary>{entry.documentId}</details>}</td>
+            <td data-label="Time">{dateTime(entry.occurredAt)}</td></tr>)}</tbody></table></div>
         : <p className="inset" role="status">{entries ? 'No activity yet.' : 'Loading activity…'}</p>}
     </section></>;
 }
@@ -178,6 +183,7 @@ function Accounts({ token }: { token: string }) {
   const [accounts, setAccounts] = useState<Account[]>();
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
+  const [role, setRole] = useState<Role>('VIEWER');
   useEffect(() => {
     const controller = new AbortController();
     request<Account[]>('/accounts', token, { signal: controller.signal }).then(setAccounts)
@@ -195,6 +201,7 @@ function Accounts({ token }: { token: string }) {
       const account = await request<Account>('/accounts', token, { method: 'POST', body: JSON.stringify(data) });
       setAccounts(previous => [...(previous ?? []), account].sort((a, b) => a.username.localeCompare(b.username)));
       form.reset();
+      setRole('VIEWER');
     } catch (error) {
       setError(errorMessage(error));
     } finally {
@@ -209,13 +216,14 @@ function Accounts({ token }: { token: string }) {
       <div className="account-form">
         <label>Username<input name="username" placeholder="Choose a username" minLength={3} maxLength={80} required /></label>
         <PasswordInput minLength={10} maxLength={72} autoComplete="new-password" placeholder="At least 10 characters" />
-        <label>Role<select name="role">{(['VIEWER', 'EDITOR', 'ADMIN'] as Role[]).map(role => <option value={role} key={role}>{role}</option>)}</select></label>
+        <Dropdown label="Role" name="role" value={role} onChange={value => setRole(value as Role)}
+          options={[{ value: 'VIEWER', label: 'Viewer' }, { value: 'EDITOR', label: 'Editor' }, { value: 'ADMIN', label: 'Admin' }]} />
         <button className="primary" disabled={pending || !accounts}><Plus />Add account</button>
       </div>
     </form></section>
     <section className="surface table-scroll"><table><thead><tr><th>Username</th><th>Role</th></tr></thead>
       <tbody>{accounts?.map(account => <tr key={account.username}><td>{account.username}</td>
-        <td><span className="pill">{account.role.toLowerCase()}</span></td></tr>)}</tbody></table></section></>;
+        <td><span className={`pill pill-${account.role.toLowerCase()}`}>{account.role.toLowerCase()}</span></td></tr>)}</tbody></table></section></>;
 }
 
 export default function App() {
@@ -269,17 +277,16 @@ export default function App() {
         </>}
       </nav>
       <div className="sidebar-bottom"><a href="/swagger-ui/index.html" target="_blank" rel="noreferrer"><ArrowUpRight size={16} />API documentation</a>
-        <div className="account-chip"><span className="avatar">{session.account.username.slice(0, 2).toUpperCase()}</span>
-          <span><strong>{session.account.username}</strong><small>{session.account.role.toLowerCase()}</small></span>
-          <button className="icon-button" onClick={() => void signOut(session.token)} aria-label="Sign out" title="Sign out"><LogOut size={18} /></button>
-        </div>
       </div>
     </aside>
     <main className="main">
-      <div className="topline"><span>Workspace</span><button className="icon-button" title={dark ? 'Use light theme' : 'Use dark theme'}
+      <div className="topline"><div className="workspace-identity"><span className="avatar">{session.account.username.slice(0, 2).toUpperCase()}</span>
+        <strong>{session.account.username}</strong><span className={`pill pill-${session.account.role.toLowerCase()}`}>{session.account.role.toLowerCase()}</span>
+      </div><div className="workspace-actions"><button className="icon-button" title={dark ? 'Use light theme' : 'Use dark theme'}
         aria-label={dark ? 'Use light theme' : 'Use dark theme'} onClick={() => {
           localStorage.setItem('archivell-theme', dark ? 'light' : 'dark'); setDark(!dark);
-        }}>{dark ? <Sun /> : <Moon />}</button></div>
+        }}>{dark ? <Sun /> : <Moon />}</button>
+      <button className="secondary sign-out" onClick={() => void signOut(session.token)}><LogOut />Sign out</button></div></div>
       {signOutError && <div className="error" role="alert">{signOutError}<button aria-label="Dismiss error" onClick={() => setSignOutError('')}><X size={16} /></button></div>}
       {view === 'documents' && <Documents session={session} />}
       {view === 'audit' && <Audit token={session.token} />}
