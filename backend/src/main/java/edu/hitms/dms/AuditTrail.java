@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -52,6 +53,7 @@ class AuditTrail {
 
 @RestController
 @SecurityRequirement(name = "bearerAuth")
+@Tag(name = "Audit log")
 class AuditController {
     private final Accounts accounts;
     private final AuditTrail audit;
