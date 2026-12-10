@@ -286,7 +286,7 @@ export default function App() {
             href={pages.accounts}><Users />Accounts</WorkspaceLink>
         </>}
       </nav>
-      <div className="sidebar-bottom"><a href="/swagger-ui/index.html" target="_blank" rel="noreferrer"><ArrowUpRight size={16} />API documentation</a>
+      <div className="sidebar-bottom"><a href="/api-docs/" target="_blank" rel="noreferrer"><ArrowUpRight size={16} />API documentation</a>
       </div>
     </aside>
     <main className="main">

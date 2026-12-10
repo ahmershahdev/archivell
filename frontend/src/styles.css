@@ -34,6 +34,7 @@
 ::selection { background: var(--selection); color: var(--ink); }
 body { margin: 0; min-width: 320px; }
 h1, h2, h3, p { margin: 0; }
+h1, h2 { -webkit-user-select: none; user-select: none; }
 button, input, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .55; }
