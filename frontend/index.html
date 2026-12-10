@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#191229" />
+    <meta name="theme-color" content="#f6f3ee" />
     <title>Archivell | Document management with version history</title>
     <meta name="description" content="Archivell is a self-hosted document management system for searching files, restoring revisions, controlling access, and reviewing activity." />
     <meta name="robots" content="%%ARCHIVELL_ROBOTS%%" />
@@ -25,37 +25,72 @@
     <meta name="twitter:image" content="%%ARCHIVELL_ORIGIN%%/archivell-social.png" />
     <meta name="twitter:image:alt" content="Archivell document management with version history" />
     <link rel="stylesheet" href="/site.css" />
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","@id":"%%ARCHIVELL_ORIGIN%%/#archivell","name":"Archivell","url":"%%ARCHIVELL_ORIGIN%%/","description":"A self-hosted document management system with revision history, role-based access, search, and audit records.","applicationCategory":"BusinessApplication","operatingSystem":"Web","image":"%%ARCHIVELL_ORIGIN%%/archivell-social.png","featureList":["Revision history and restoration","Document access controls","Content and metadata search","File screening","Activity log"]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","@id":"%%ARCHIVELL_ORIGIN%%/#archivell","name":"Archivell","url":"%%ARCHIVELL_ORIGIN%%/","description":"Self-hosted document management with revision history, approvals, access control and audit records.","applicationCategory":"BusinessApplication","operatingSystem":"Web","image":"%%ARCHIVELL_ORIGIN%%/archivell-social.png","author":{"@type":"Person","name":"Syed Ahmer Shah","url":"https://ahmershah.dev/","sameAs":["https://www.linkedin.com/in/syedahmershah"],"email":"support@ahmershah.dev"},"featureList":["Revision history and restoration","Document approvals","Document access controls","Content and metadata search","File screening","Activity log"]}</script>
   </head>
-  <body>
+  <body class="landing">
     <header class="site-header">
       <a class="site-brand" href="/"><img src="/archivell.svg" width="40" height="40" alt="" />Archivell</a>
-      <nav aria-label="Main"><a href="#features">Features</a><a class="site-button secondary-link" href="/workspace/">Sign in</a></nav>
+      <nav aria-label="Main"><a href="#features">Features</a><a href="#workflow">Workflow</a><a href="#faq">FAQ</a><a class="site-button secondary-link" href="/workspace/">Sign in</a></nav>
     </header>
     <main>
       <section class="site-hero">
-        <div>
+        <div class="site-intro">
           <p class="site-label">Self-hosted document management</p>
-          <h1>Work with the<br />right revision.</h1>
-          <p>Archivell gives your team one place to search documents, control access, and restore earlier versions.</p>
-          <a class="site-button" href="/workspace/">Open workspace <span aria-hidden="true">↗</span></a>
+          <h1>Work with the <em>right revision.</em></h1>
+          <p>Find the file you need, see which version was approved, and control who can open it.</p>
+          <div class="site-actions"><a class="site-button" href="/workspace/">Open workspace <span aria-hidden="true">↗</span></a>
+            <a href="#workflow">See how it works <span aria-hidden="true">↓</span></a></div>
         </div>
-        <div class="site-preview" aria-hidden="true">
-          <div class="preview-head"><img src="/archivell.svg" alt="" width="32" height="32" /><strong>Project brief</strong><span>Version history</span></div>
-          <div class="preview-row"><strong>Version 03</strong><span class="preview-current">Current</span></div>
-          <div class="preview-row"><strong>Version 02</strong><span>Previous revision</span></div>
-          <div class="preview-row"><strong>Version 01</strong><span>Original upload</span></div>
+        <div class="site-stage" aria-hidden="true">
+          <div class="site-orbit"></div>
+          <div class="site-stack">
+            <div class="site-sheet sheet-back"></div><div class="site-sheet sheet-middle"></div>
+            <div class="site-sheet site-preview">
+              <div class="preview-head"><img src="/archivell.svg" alt="" width="40" height="40" /><div><strong>Project brief</strong><span>Document record</span></div></div>
+              <div class="preview-row"><strong>Revision 03</strong><span class="preview-current">Published</span></div>
+              <div class="preview-row"><strong>Revision 02</strong><span>Changes requested</span></div>
+              <div class="preview-row"><strong>Revision 01</strong><span>Original submission</span></div>
+            </div>
+          </div>
         </div>
       </section>
       <section class="site-features" id="features" aria-labelledby="features-title">
-        <h2 id="features-title">Built for document workflows</h2>
+        <div class="site-section-heading"><h2 id="features-title">Everything around the file</h2>
+          <p>Keep the document, its permissions, and the decisions behind it in one workspace.</p></div>
         <div class="site-grid">
-          <article><h3>Version history</h3><p>Review earlier copies and restore a revision while keeping the full history.</p></article>
-          <article><h3>Document access</h3><p>Give admins, editors, and viewers the permissions they need, with grants for restricted files.</p></article>
-          <article><h3>Search and activity</h3><p>Find files by content or metadata and review document activity in the audit trail.</p></article>
+          <article><h3>Version history</h3><p>Compare revision dates and authors. Restoring an earlier file creates a new revision and keeps the earlier record.</p></article>
+          <article><h3>Review and approval</h3><p>Submit revisions for approval. Reviewers can publish the update or return it with a note.</p></article>
+          <article><h3>Document permissions</h3><p>Assign workspace roles and grant individual accounts access to restricted files.</p></article>
+          <article><h3>Content search</h3><p>Search titles, tags, or extracted text from the current revision. Filter by owner, format, or upload date.</p></article>
+          <article><h3>Activity history</h3><p>Follow uploads, downloads, permission changes, and review decisions in the audit log.</p></article>
+          <article><h3>File screening</h3><p>Supported uploads pass malware screening and format validation before storage. A hash checks file integrity.</p></article>
+        </div>
+      </section>
+      <section class="site-workflow" id="workflow" aria-labelledby="workflow-title">
+        <div class="site-section-heading"><h2 id="workflow-title">From upload to publication</h2>
+          <p>Enable approval on a document to keep its published version available while the next revision is reviewed.</p></div>
+        <ol class="site-steps">
+          <li><h3>Upload</h3><p>Add a title and tags, then choose workspace access or restrict the file to specific accounts.</p></li>
+          <li><h3>Submit</h3><p>Submit a replacement file. The editor can track its status in the version history.</p></li>
+          <li><h3>Review</h3><p>An admin approves the revision or requests changes. The decision stays with the document.</p></li>
+        </ol>
+      </section>
+      <section class="site-features site-faq" id="faq" aria-labelledby="faq-title">
+        <div class="site-section-heading"><h2 id="faq-title">About Archivell</h2>
+          <p>Explore the workspace and how the project is built.</p></div>
+        <div class="site-questions">
+          <details><summary>Who is it for?</summary><p>Teams that need to store shared files, base decisions on an approved revision, and see who changed access or published an update.</p></details>
+          <details><summary>What happens during review?</summary><p>Viewers continue working with the published copy. Editors and admins can see the submitted revision and its review status.</p></details>
+          <details><summary>What powers the workspace?</summary><p>Java 21 and Spring Boot run the core API. React and TypeScript power the browser interface, Python and FastAPI inspect files, and PostgreSQL keeps the records.</p></details>
+          <details><summary>Can I run it locally?</summary><p>Yes. Docker Compose starts the workspace, API, database, file processor, and scanner. The <a href="/llms-full.txt">product reference</a> describes each part.</p></details>
         </div>
       </section>
     </main>
-    <footer class="site-footer"><strong>Archivell</strong><a href="/llms-full.txt">Product documentation</a></footer>
+    <footer class="site-footer">
+      <div><a class="site-brand" href="/"><img src="/archivell.svg" width="32" height="32" alt="" />Archivell</a>
+        <p>Maintained by Syed Ahmer Shah</p></div>
+      <nav aria-label="Project links"><a href="/llms-full.txt">Product reference</a><a href="/api-docs/">API reference</a></nav>
+      <nav aria-label="Maintainer links"><a href="https://ahmershah.dev/">Portfolio</a><a href="https://www.linkedin.com/in/syedahmershah">LinkedIn</a><a href="mailto:support@ahmershah.dev">Contact support</a></nav>
+    </footer>
   </body>
 </html>
