@@ -1,6 +1,7 @@
 package edu.hitms.dms;
 
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -40,10 +41,19 @@ class SecurityConfiguration {
     static final String ISSUER = "hitms-dms";
 
     @Bean
-    SecretKey signingKey(@Value("${dms.jwt-secret}") String secret) {
+    SecretKey signingKey(@Value("${dms.jwt-secret}") String secret, @Value("${dms.demo}") boolean demo,
+                         @Value("${spring.datasource.password}") String databasePassword) {
+        if (!demo && (databasePassword.isBlank() || databasePassword.equals("dms-local"))) {
+            throw new IllegalArgumentException("Set a unique database password when demo mode is disabled");
+        }
+        if (demo && secret.isBlank()) {
+            var generated = new byte[32];
+            new SecureRandom().nextBytes(generated);
+            return new SecretKeySpec(generated, "HmacSHA256");
+        }
         var bytes = secret.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length < 32) {
-            throw new IllegalArgumentException("DMS_JWT_SECRET must contain at least 32 bytes");
+        if (bytes.length < 32 || secret.equals("local-dms-demo-" + "signing-key-change-before-deployment")) {
+            throw new IllegalArgumentException("DMS_JWT_SECRET must contain at least 32 bytes of a unique secret");
         }
         return new SecretKeySpec(bytes, "HmacSHA256");
     }
@@ -80,11 +90,12 @@ class SecurityConfiguration {
 
     @Bean
     PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+        return new BCryptPasswordEncoder(12);
     }
 
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {
+        // The API accepts explicit Authorization headers and never authenticates from cookies.
         return http.csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(rules -> rules
