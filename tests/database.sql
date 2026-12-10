@@ -7,6 +7,9 @@ SELECT gen_random_uuid(), 'Fixture ' || number, 'benchmark', 'owner' || (number 
        now() - number * interval '1 minute', now() - number * interval '1 minute', 'txt',
        CASE WHEN number % 2000 = 0 THEN 'uniqueindexword' ELSE 'ordinary fixture content' END
 FROM generate_series(1, 20000) AS sample(number);
+SELECT gin_clean_pending_list(indexrelid::regclass)
+FROM pg_index JOIN pg_class ON pg_class.oid = indexrelid JOIN pg_am ON pg_am.oid = pg_class.relam
+WHERE indrelid = 'search_fixture'::regclass AND pg_am.amname = 'gin';
 ANALYZE search_fixture;
 
 EXPLAIN (ANALYZE, BUFFERS) SELECT id FROM search_fixture

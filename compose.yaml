@@ -27,6 +27,12 @@ services:
       DMS_JWT_SECRET: ${DMS_JWT_SECRET:-}
       DMS_DEMO: ${DMS_DEMO:-true}
       DMS_ADMIN_PASSWORD: ${DMS_ADMIN_PASSWORD:-}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/health"]
+      interval: 5s
+      timeout: 4s
+      start_period: 240s
+      retries: 12
     depends_on:
       db:
         condition: service_healthy
@@ -40,7 +46,8 @@ services:
     ports:
       - "127.0.0.1:${DMS_PORT:-8080}:80"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
 volumes:
   documents:
   signatures:

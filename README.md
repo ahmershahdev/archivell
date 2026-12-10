@@ -54,11 +54,13 @@ Use **Deactivate my account** to close your account. Admins can also deactivate 
 
 Usernames are trimmed, normalized to lowercase, and checked for uniqueness in PostgreSQL. A duplicate or retired username returns HTTP 409. Documents, permissions, and audit records reference the underlying account identity, so changing a username preserves ownership and access.
 
+When creating an editor or viewer, an admin can check username availability as they type and optionally set an expiry using their device’s local time. When that instant arrives, sign-in and existing sessions stop working. The username and document history stay reserved.
+
 The application starts with an empty library. The Docker volume preserves files and history across restarts. Run `docker compose down` to stop the local stack. Demo mode generates a signing key at startup if no key is configured. To start with a custom admin on a fresh database, set `DMS_DEMO=false`, supply a unique database password and a random signing secret of at least 32 bytes, and set `DMS_ADMIN_PASSWORD` in `.env`.
 
-## Tests
-
 File bytes are scanned and hashed before storage. PostgreSQL applies LZ4 compression to new file objects when their contents benefit, while existing objects and downloads retain their original bytes. Nginx compresses eligible public static responses.
+
+## Tests
 
 - JUnit 5 verifies the authorization strategies. `docker compose build api` runs these tests as part of the Maven build. With Java 21 installed, run `mvn test` from `backend`.
 - To test the file processor on Windows, run `py -3.12 -m venv .venv` from `processor`, then `.venv\Scripts\python.exe -m pip install -r requirements-test.txt` and `.venv\Scripts\python.exe -m pytest -q`.

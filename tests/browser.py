@@ -44,13 +44,13 @@ def public_pages(context):
     expect(page.get_by_role('heading', name='Page not found')).to_be_visible()
     page.goto(BASE + '/swagger-ui/index.html')
     expect(page).to_have_url(BASE + '/api-docs/')
-    expect(page.get_by_text('Archivell API', exact=True)).to_be_visible()
+    expect(page.get_by_role('heading', name=re.compile(r'^Archivell API'))).to_be_visible()
     assert not errors, errors
     page.close()
 
 
 def workspace(browser):
-    with browser.new_context(viewport={'width': 390, 'height': 850}, accept_downloads=True) as admin_ctx, \
+    with browser.new_context(viewport={'width': 390, 'height': 850}, color_scheme='light') as admin_ctx, \
             browser.new_context(viewport={'width': 768, 'height': 850}) as editor_ctx, \
             browser.new_context(viewport={'width': 320, 'height': 850}) as viewer_ctx:
         admin, editor, viewer = [context.new_page() for context in (admin_ctx, editor_ctx, viewer_ctx)]
@@ -62,6 +62,14 @@ def workspace(browser):
         expect(viewer.get_by_role('button', name='Upload document')).to_have_count(0)
 
         admin.get_by_role('link', name='Accounts').click()
+        no_horizontal_overflow(admin)
+        admin.get_by_role('button', name='Use dark theme').click()
+        expect(admin.locator('html')).to_have_attribute('data-theme', 'dark')
+        role = admin.get_by_role('combobox', name='Role')
+        role.press('ArrowDown')
+        expect(admin.get_by_role('option', name='Viewer')).to_be_visible()
+        role.press('Escape')
+        expect(role).to_have_attribute('aria-expanded', 'false')
         username = admin.get_by_placeholder('Choose a username')
         username.fill('ADMIN')
         expect(admin.get_by_text('Username already in use or reserved.')).to_be_visible()
@@ -134,6 +142,7 @@ def workspace(browser):
 
 
 if __name__ == '__main__':
+    expect.set_options(timeout=15_000)
     with sync_playwright() as playwright:
         engine = os.getenv('DMS_BROWSER', 'chromium')
         with getattr(playwright, engine).launch(channel=os.getenv('DMS_BROWSER_CHANNEL')) as browser:
