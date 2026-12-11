@@ -31,7 +31,7 @@ services:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/health"]
       interval: 5s
       timeout: 4s
-      start_period: 240s
+      start_period: 420s
       retries: 12
     depends_on:
       db:

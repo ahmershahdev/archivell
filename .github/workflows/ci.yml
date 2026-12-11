@@ -40,14 +40,14 @@ jobs:
           python -m pytest -q processor
       - name: Install browser test dependencies
         run: |
-          python -m pip install --only-binary=:all: -r tests/requirements.txt
+          python -m pip install --only-binary=:all: --require-hashes -r tests/requirements.txt
           python -m playwright install --with-deps chromium
       - name: Build and start stack
         run: docker compose up --build -d
       - name: Verify document workflows
         run: |
           timeout 240 bash -c 'until curl -fsS http://localhost:8080/api/health && docker compose exec -T scanner clamdscan --ping 1 >/dev/null 2>&1; do sleep 5; done'
-          DMS_VERIFY_RATE_LIMITS=1 python tests/smoke.py
+          DMS_VERIFY_RATE_LIMITS=1 DMS_TEST_LAST_ADMIN=1 python tests/smoke.py
       - name: Verify browser workflows
         run: |
           docker compose restart web
