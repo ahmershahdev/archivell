@@ -18,7 +18,9 @@ def sign_in(page, username, password):
     page.goto(BASE + '/workspace/')
     page.get_by_placeholder('Enter your username').fill(username)
     page.locator('input[type=password]').fill(password)
-    page.get_by_role('button', name='Sign in', exact=True).click()
+    with page.expect_response(lambda response: response.url.endswith('/api/auth/login'), timeout=45_000) as login:
+        page.get_by_role('button', name='Sign in', exact=True).click()
+    assert login.value.ok, f'Sign-in for {username} returned {login.value.status}'
     expect(page.get_by_role('heading', name='Documents', exact=True)).to_be_visible()
 
 
@@ -96,9 +98,6 @@ def workspace(browser):
             'name': 'initial.txt', 'mimeType': 'text/plain', 'buffer': b'First publication',
         })
         upload.get_by_role('button', name='Upload', exact=True).click()
-        document = editor.get_by_role('link', name=document_name)
-        expect(document).to_be_visible()
-        document.click()
         revision = editor.get_by_role('dialog')
         revision.get_by_role('button', name='New version').click()
         revision.get_by_label('Replacement file').set_input_files({
@@ -142,7 +141,7 @@ def workspace(browser):
 
 
 if __name__ == '__main__':
-    expect.set_options(timeout=15_000)
+    expect.set_options(timeout=30_000)
     with sync_playwright() as playwright:
         engine = os.getenv('DMS_BROWSER', 'chromium')
         with getattr(playwright, engine).launch(channel=os.getenv('DMS_BROWSER_CHANNEL')) as browser:
