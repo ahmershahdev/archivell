@@ -14,6 +14,10 @@ permissions:
   contents: write
   packages: write
 
+concurrency:
+  group: archivell-container-release-${{ github.event.release.tag_name || inputs.release_tag }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -40,22 +44,25 @@ jobs:
           COMPONENT: ${{ matrix.package }}
           CONTEXT: ${{ matrix.context }}
         run: |
+          set -euo pipefail
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft | not' | grep -qx true
           registry="ghcr.io/${GITHUB_REPOSITORY,,}-$COMPONENT"
+          archive="archivell-$COMPONENT-$RELEASE_TAG.tar.gz"
+          image="$registry:$RELEASE_TAG"
           docker build "$CONTEXT" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.version=$RELEASE_TAG" \
             --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
-            --tag "$registry:$RELEASE_TAG" --tag "$registry:latest"
-          if printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin &&
-             docker push "$registry:$RELEASE_TAG"; then
-            docker push "$registry:latest" || echo "::warning::Versioned package published; latest alias could not be updated."
-          else
-            archive="archivell-$COMPONENT-$RELEASE_TAG.tar.gz"
-            echo "::warning::The registry refused the image. Attaching a Docker import archive to the release."
-            docker save "$registry:$RELEASE_TAG" | gzip -1 > "$archive"
-            if ! gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Fxq "$archive"; then
-              gh release upload "$RELEASE_TAG" "$archive"
-            fi
+            --tag "$image"
+          docker save "$image" | gzip -1 > "$archive"
+          sha256sum "$archive" > "$archive.sha256"
+          gh release upload "$RELEASE_TAG" --clobber "$archive" "$archive.sha256"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+          docker manifest inspect "$image" >/dev/null
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [[ "$latest" == "$RELEASE_TAG" ]]; then
+            docker tag "$image" "$registry:latest"
+            docker push "$registry:latest"
           fi
