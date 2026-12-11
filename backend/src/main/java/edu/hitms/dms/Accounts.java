@@ -266,7 +266,8 @@ class Accounts {
 
     private void deactivate(Person actor, Credential target) {
         if (target.person().admin() && activeAdmins() <= 1) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "The workspace must keep one active admin");
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "The workspace must keep an active admin. Create another admin account before deactivating this one.");
         }
         var id = target.person().username();
         db.update("UPDATE accounts SET disabled_at = now(), password_hash = '' WHERE username = ?", id);

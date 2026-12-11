@@ -123,6 +123,12 @@ def verify_accounts(admin, viewer):
         assert detail["revisions"][0]["author"] == renamed
         if os.environ.get("DMS_TEST_LAST_ADMIN") == "1":
             call("/api/account/deactivate", "POST", admin, {"currentPassword": "AdminDemo123!"}, expected=409)
+            backup = "backupadmin" + uuid4().hex[:10]
+            call("/api/accounts", "POST", admin, {**form, "username": backup, "role": "ADMIN"}, expected=201)
+            backup_token = login(backup, password)
+            call("/api/account/deactivate", "POST", backup_token, {"currentPassword": password}, expected=204)
+            call("/api/documents", token=backup_token, expected=401)
+            assert any(account["username"] == "admin" for account in call("/api/accounts", token=admin))
         call("/api/account/deactivate", "POST", replacement, {"currentPassword": "Replacement123!"}, expected=204)
         active_name = None
         call(path, token=replacement, expected=401)
