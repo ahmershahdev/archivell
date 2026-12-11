@@ -2,17 +2,21 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    open-pull-requests-limit: 0
     schedule:
       interval: monthly
   - package-ecosystem: npm
     directory: /frontend
+    open-pull-requests-limit: 0
     schedule:
       interval: monthly
   - package-ecosystem: maven
     directory: /backend
+    open-pull-requests-limit: 0
     schedule:
       interval: monthly
   - package-ecosystem: pip
     directory: /processor
+    open-pull-requests-limit: 0
     schedule:
       interval: monthly
