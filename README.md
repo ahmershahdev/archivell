@@ -7,6 +7,13 @@
 <p align="center">Self-hosted document management with revision history, approvals, and an audit trail.</p>
 
 <p align="center">
+  <a href="https://ahmershah.dev/projects/archivell">Project page</a> ·
+  <a href="https://ahmershah.dev/projects/archivell/walkthrough.mp4">Video walkthrough</a> ·
+  <a href="https://ahmershah.dev/blogs/archivell-case-study-document-management-with-approvals">Case study</a> ·
+  <a href="https://ahmershah.dev/blogs/a-draft-is-not-hidden-if-search-can-find-it">Article</a>
+</p>
+
+<p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#architecture">Architecture</a> ·
@@ -48,6 +55,19 @@ Use the [latest release](https://github.com/ahmershahdev/archivell/releases/late
 | Application API | [archivell-api](https://github.com/ahmershahdev/archivell/pkgs/container/archivell-api) |
 | File processor | [archivell-processor](https://github.com/ahmershahdev/archivell/pkgs/container/archivell-processor) |
 | Web and gateway | [archivell-web](https://github.com/ahmershahdev/archivell/pkgs/container/archivell-web) |
+
+## Walkthrough and write-ups
+
+<p align="center">
+  <a href="https://ahmershah.dev/projects/archivell/walkthrough.mp4"><img src="https://ahmershah.dev/projects/archivell/walkthrough.webp" alt="Archivell walkthrough: a submitted revision waits for review while the first version stays published" width="720"></a><br>
+  <a href="https://ahmershah.dev/projects/archivell/walkthrough.mp4">Watch the 1:38 walkthrough</a>
+</p>
+
+| Read more | What it covers |
+| --- | --- |
+| [Project page](https://ahmershah.dev/projects/archivell) | Screenshots, engineering notes, and the narrated video. |
+| [Case study](https://ahmershah.dev/blogs/archivell-case-study-document-management-with-approvals) | How uploads, approvals, restores, and the audit log work, and what comes next. |
+| [A draft isn't hidden if search can find it](https://ahmershah.dev/blogs/a-draft-is-not-hidden-if-search-can-find-it) | Keeping unapproved text out of PostgreSQL search, and the limits of the review step. |
 
 ## Screenshots
 
@@ -129,7 +149,12 @@ Restoring a document adds a revision and preserves history. A database lock seri
 | Browser end to end | Install `tests/requirements.txt` with `--only-binary=:all: --require-hashes`, then run `python -m playwright install chromium` and `python tests/browser.py`. |
 | Docker smoke and concurrent users | Run `python tests/smoke.py` and `python tests/stress.py` against a disposable demo stack. Set `DMS_URL` for a nondefault port. |
 
-Line coverage counts instrumented source lines exercised by tests. Branch coverage measures alternative outcomes of decisions. A 100% report describes a particular suite, metric, and scope. Assertions, realistic fixtures, and end-to-end tests establish whether covered behavior works.
+| Component | Line coverage | Branch coverage | Suite |
+| --- | ---: | ---: | --- |
+| Java API | 100% (507 of 507) | 88.9% (216 of 243) | Unit and integration tests combined |
+| Python processor | 100% | 100% | Unit tests |
+
+Measured on 11 December 2026. Line coverage counts instrumented source lines exercised by tests. Branch coverage measures alternative outcomes of decisions. A 100% report describes a particular suite, metric, and scope. Assertions, realistic fixtures, and end-to-end tests establish whether covered behavior works.
 
 ## Maintainer and license
 
