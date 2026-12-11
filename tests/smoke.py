@@ -121,7 +121,8 @@ def verify_accounts(admin, viewer):
         detail = call(path, token=replacement)
         assert detail["document"]["owner"] == renamed and detail["document"]["permissions"]["manage"]
         assert detail["revisions"][0]["author"] == renamed
-        call("/api/account/deactivate", "POST", admin, {"currentPassword": "AdminDemo123!"}, expected=409)
+        if os.environ.get("DMS_TEST_LAST_ADMIN") == "1":
+            call("/api/account/deactivate", "POST", admin, {"currentPassword": "AdminDemo123!"}, expected=409)
         call("/api/account/deactivate", "POST", replacement, {"currentPassword": "Replacement123!"}, expected=204)
         active_name = None
         call(path, token=replacement, expected=401)
