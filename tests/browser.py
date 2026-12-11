@@ -31,6 +31,7 @@ def public_pages(context):
     page.on('console', lambda message: errors.append(message.text)
             if message.type == 'error' and 'Content Security Policy' in message.text else None)
     assert page.goto(BASE + '/').status == 200
+    expect(page.get_by_role('link', name='See how it works')).to_have_count(0)
     faq = page.get_by_text('What happens during review?', exact=True)
     faq.focus()
     faq.press('Enter')
@@ -48,6 +49,16 @@ def public_pages(context):
     expect(page).to_have_url(BASE + '/api-docs/')
     expect(page.get_by_role('heading', name=re.compile(r'^Archivell API'))).to_be_visible()
     assert not errors, errors
+    page.close()
+
+
+def sign_in_error(browser):
+    page = browser.new_page()
+    page.goto(BASE + '/workspace/')
+    page.get_by_placeholder('Enter your username').fill('unknown-account')
+    page.locator('input[type=password]').fill('Incorrect123!')
+    page.get_by_role('button', name='Sign in', exact=True).click()
+    expect(page.get_by_role('alert')).to_have_text('Check your username and password and try again.')
     page.close()
 
 
@@ -148,5 +159,6 @@ if __name__ == '__main__':
         with getattr(playwright, engine).launch(channel=os.getenv('DMS_BROWSER_CHANNEL')) as browser:
             with browser.new_context(reduced_motion='reduce') as context:
                 public_pages(context)
+            sign_in_error(browser)
             workspace(browser)
     print(f'Playwright {engine} responsive and end-to-end tests passed')

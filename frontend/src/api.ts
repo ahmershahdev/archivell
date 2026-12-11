@@ -40,35 +40,57 @@ export type AuditEntry = {
   occurredAt: string;
 };
 
-class ApiError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-  }
-}
+const statusMessages: Partial<Record<number, string>> = {
+  400: 'Check the information you entered and try again.',
+  401: 'Your session has ended. Sign in again to continue.',
+  403: 'You do not have permission to do this.',
+  404: 'This item is unavailable. Return to the list and refresh it.',
+  409: 'This item has changed. Refresh it and try again.',
+  413: 'The file exceeds 10 MB. Choose a smaller file.',
+  415: 'Choose a supported file type.',
+  422: 'This file could not be accepted. Check its contents or choose another file.',
+  429: 'Too many requests. Wait a moment before trying again.',
+  503: 'This service is temporarily unavailable. Try again shortly.',
+};
 
-export async function request<T>(path: string, token = '', options: RequestInit = {}): Promise<T> {
+async function fetchApi(path: string, token: string, options: RequestInit = {}) {
   const headers = new Headers(options.headers);
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (typeof options.body === 'string') headers.set('Content-Type', 'application/json');
-  const response = await fetch(`/api${path}`, { ...options, headers, cache: 'no-store', credentials: 'omit' });
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    if (response.status === 401 && token) window.dispatchEvent(new Event('dms-session-expired'));
-    const fallback = response.status === 413 ? 'The file exceeds 10 MB.'
-      : response.status === 429 ? 'Too many requests. Try again shortly.'
-      : response.statusText;
-    throw new ApiError(response.status, body.message || body.detail || fallback || 'Request failed.');
+
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, { ...options, headers, cache: 'no-store', credentials: 'omit' });
+  } catch (cause) {
+    if (options.signal?.aborted) throw cause;
+    throw new Error(navigator.onLine
+      ? 'Could not reach Archivell. Try again shortly.'
+      : 'You are offline. Reconnect and try again.');
   }
+  if (!response.ok) {
+    const { status } = response;
+    if (status === 401) {
+      if (token) window.dispatchEvent(new Event('dms-session-expired'));
+      throw new Error(token ? statusMessages[401] : 'Check your username and password and try again.');
+    }
+    if (status < 500 && status !== 413 && status !== 429) {
+      const body = await response.json().catch(() => null);
+      const detail = body?.detail ?? body?.message;
+      if (typeof detail === 'string' && detail.trim()) throw new Error(detail);
+    }
+    throw new Error(statusMessages[status] ?? 'Archivell could not complete the request. Try again shortly.');
+  }
+  return response;
+}
+
+export async function request<T>(path: string, token = '', options: RequestInit = {}): Promise<T> {
+  const response = await fetchApi(path, token, options);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
 export async function download(token: string, id: string, revision: Revision) {
-  const response = await fetch(`/api/documents/${id}/versions/${revision.version}/download`, {
-    headers: { Authorization: `Bearer ${token}` }, credentials: 'omit',
-  });
-  if (response.status === 401) window.dispatchEvent(new Event('dms-session-expired'));
-  if (!response.ok) throw new Error('Download failed.');
+  const response = await fetchApi(`/documents/${id}/versions/${revision.version}/download`, token);
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');
   link.href = url;
