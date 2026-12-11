@@ -51,21 +51,28 @@ Use the [latest release](https://github.com/ahmershahdev/archivell/releases/late
 
 ## Screenshots
 
-<p align="center">
-  <img src="docs/screenshots/home.png" alt="Archivell public home on desktop" width="900">
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/workspace.png" alt="Desktop document library with seeded sample files" width="900">
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/approvals.png" alt="Administrator approval queue with a document awaiting review" width="900">
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/mobile.png" alt="Mobile document library at 390 pixels wide" width="300">
-</p>
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="docs/screenshots/home.png"><img src="docs/screenshots/home.png" alt="Archivell public home on desktop" width="420"></a><br>
+      <strong>Product home</strong>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="docs/screenshots/workspace.png"><img src="docs/screenshots/workspace.png" alt="Desktop document library with sample files" width="420"></a><br>
+      <strong>Document library</strong>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="docs/screenshots/approvals.png"><img src="docs/screenshots/approvals.png" alt="Administrator approval queue with a document awaiting review" width="420"></a><br>
+      <strong>Approval queue</strong>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="docs/screenshots/mobile.png"><img src="docs/screenshots/mobile.png" alt="Document library on a 390-pixel-wide phone screen" width="132"></a><br>
+      <strong>Mobile workspace</strong>
+    </td>
+  </tr>
+</table>
 
 ## Architecture
 
