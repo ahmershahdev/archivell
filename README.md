@@ -117,7 +117,7 @@ Restoring a document adds a revision and preserves history. A database lock seri
 | Scope | Run from the repository root |
 | --- | --- |
 | Java unit tests and coverage | `mvn -f backend/pom.xml -Pcoverage verify` |
-| Python processor tests and coverage | Install `processor/requirements-test.txt`, then run `python -m coverage run --branch --source processor -m pytest -q processor` and `python -m coverage report --omit '*/test_*.py'`. |
+| Python processor tests and coverage | Run `python -m pip install -r processor/requirements-test.txt coverage`, then `python -m coverage run --branch --source processor -m pytest -q processor` and `python -m coverage report --omit '*/test_*.py'`. |
 | TypeScript and production bundle | `npm --prefix frontend ci` and `npm --prefix frontend run build` |
 | Browser end to end | Install `tests/requirements.txt` with `--only-binary=:all: --require-hashes`, then run `python -m playwright install chromium` and `python tests/browser.py`. |
 | Docker smoke and concurrent users | Run `python tests/smoke.py` and `python tests/stress.py` against a disposable demo stack. Set `DMS_URL` for a nondefault port. |
