@@ -229,8 +229,8 @@ function Accounts({ session }: { session: Session }) {
   }
 
   return <><header className="page-heading"><div><h1>Accounts</h1><p>Create workspace users and assign their roles.</p></div></header>
-    <section className="surface inset"><form onSubmit={create}>
-      <h2>Add an account</h2>
+    <section className="surface account-card"><form onSubmit={create} aria-labelledby="add-account-title">
+      <h2 id="add-account-title">Add an account</h2>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="account-form">
         <label>Username<input name="username" placeholder="Choose a username" minLength={3} maxLength={80}
@@ -245,8 +245,12 @@ function Accounts({ session }: { session: Session }) {
         <PasswordInput minLength={10} maxLength={72} autoComplete="new-password" placeholder="At least 10 characters" />
         <Dropdown label="Role" name="role" value={role} onChange={value => setRole(value as Role)}
           options={[{ value: 'VIEWER', label: 'Viewer' }, { value: 'EDITOR', label: 'Editor' }, { value: 'ADMIN', label: 'Admin' }]} />
-        {role !== 'ADMIN' && <label>Access expires (optional)<input name="expiresAt" type="datetime-local" />
-          <small>Uses your device’s local time.</small></label>}
+        {role === 'ADMIN' ? <div className="account-expiry-note"><strong>Access expiry</strong>
+          <p>Admin accounts have no expiry.</p></div>
+          : <label>Access expires (optional)<input name="expiresAt" type="datetime-local" aria-describedby="access-expiry-help" />
+            <small id="access-expiry-help">Uses your device’s local time.</small></label>}
+      </div>
+      <div className="account-form-actions">
         <button className="primary" type="submit" disabled={pending || !accounts || !validUsername || availability?.available === false}><Plus />Add account</button>
       </div>
     </form></section>

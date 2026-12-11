@@ -19,6 +19,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -35,6 +36,13 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @Tag(name = "Accounts and sessions")
 class Accounts {
+    private static final class LastAdminException extends ResponseStatusException {
+        LastAdminException() {
+            super(HttpStatus.CONFLICT,
+                "The workspace must keep an active admin. Create another admin account before deactivating this one.");
+        }
+    }
+
     enum Role { ADMIN, EDITOR, VIEWER }
     record Person(String username, Role role) {
         boolean admin() { return role == Role.ADMIN; }
@@ -211,6 +219,11 @@ class Accounts {
         deactivate(actor.person(), target);
     }
 
+    @ExceptionHandler(LastAdminException.class)
+    ProblemDetail lastAdminConflict(LastAdminException failure) {
+        return failure.getBody();
+    }
+
     @Bean
     ApplicationRunner bootstrap(@Value("${dms.demo}") boolean demo, @Value("${dms.admin-password}") String admin) {
         return args -> {
@@ -266,7 +279,7 @@ class Accounts {
 
     private void deactivate(Person actor, Credential target) {
         if (target.person().admin() && activeAdmins() <= 1) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "The workspace must keep one active admin");
+            throw new LastAdminException();
         }
         var id = target.person().username();
         db.update("UPDATE accounts SET disabled_at = now(), password_hash = '' WHERE username = ?", id);

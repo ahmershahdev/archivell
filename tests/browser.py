@@ -76,16 +76,34 @@ def workspace(browser):
 
         admin.get_by_role('link', name='Accounts').click()
         no_horizontal_overflow(admin)
+        form = admin.get_by_role('form', name='Add an account')
+        username = form.get_by_placeholder('Choose a username')
+        password = form.get_by_placeholder('At least 10 characters')
+        role = form.get_by_role('combobox', name='Role')
+        expiry = form.get_by_label('Access expires (optional)')
+        assert username.bounding_box()['y'] < password.bounding_box()['y'] < role.bounding_box()['y'] < expiry.bounding_box()['y']
+        admin.set_viewport_size({'width': 1280, 'height': 850})
+        no_horizontal_overflow(admin)
+        assert abs(username.bounding_box()['y'] - password.bounding_box()['y']) < 1
+        assert abs(role.bounding_box()['y'] - expiry.bounding_box()['y']) < 1
         admin.get_by_role('button', name='Use dark theme').click()
         expect(admin.locator('html')).to_have_attribute('data-theme', 'dark')
-        role = admin.get_by_role('combobox', name='Role')
+        admin.set_viewport_size({'width': 390, 'height': 850})
         role.press('ArrowDown')
         expect(admin.get_by_role('option', name='Viewer')).to_be_visible()
         role.press('Escape')
         expect(role).to_have_attribute('aria-expanded', 'false')
-        username = admin.get_by_placeholder('Choose a username')
+        role.click()
+        admin.get_by_role('option', name='Admin', exact=True).click()
+        expect(form.get_by_text('Admin accounts have no expiry.')).to_be_visible()
+        expect(expiry).to_have_count(0)
+        role.click()
+        admin.get_by_role('option', name='Viewer', exact=True).click()
+        expect(expiry).to_be_visible()
+        role_top = role.bounding_box()['y']
         username.fill('ADMIN')
         expect(admin.get_by_text('Username already in use or reserved.')).to_be_visible()
+        assert abs(role.bounding_box()['y'] - role_top) < 1
         expect(admin.get_by_role('button', name='Add account')).to_be_disabled()
         name = 'browser' + uuid4().hex[:12]
         username.fill(name)
@@ -147,6 +165,15 @@ def workspace(browser):
         expect(admin.get_by_role('heading', name='Audit log')).to_be_visible()
         admin.get_by_role('link', name='My account', exact=False).click()
         expect(admin.get_by_label('Current password', exact=True)).to_be_visible()
+        if os.getenv('DMS_TEST_LAST_ADMIN') == '1':
+            admin.get_by_role('button', name='Deactivate my account').click()
+            expect(admin.get_by_text('Another active admin must remain', exact=False)).to_be_visible()
+            admin.get_by_label('Type admin to confirm').fill('admin')
+            admin.get_by_placeholder('Enter your password').fill('AdminDemo123!')
+            admin.get_by_role('button', name='Deactivate account', exact=True).click()
+            expect(admin.get_by_role('alert')).to_have_text(
+                'The workspace must keep an active admin. Create another admin account before deactivating this one.')
+            admin.get_by_role('button', name='Cancel', exact=True).click()
         for page in [viewer, editor, admin]:
             page.get_by_role('button', name='Sign out', exact=True).click()
             expect(page.get_by_role('button', name='Sign in', exact=True)).to_be_visible()

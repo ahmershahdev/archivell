@@ -18,8 +18,8 @@ export function PasswordInput({ label = 'Password', name = 'password', autoCompl
   </div>;
 }
 
-export function DeactivateAccount({ token, username, self, onDone, onCancel }: {
-  token: string; username: string; self: boolean; onDone: () => void; onCancel: () => void;
+export function DeactivateAccount({ token, username, self, adminSelf = false, onDone, onCancel }: {
+  token: string; username: string; self: boolean; adminSelf?: boolean; onDone: () => void; onCancel: () => void;
 }) {
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -46,6 +46,7 @@ export function DeactivateAccount({ token, username, self, onDone, onCancel }: {
   return <section className="surface inset stack">
     <h2>Deactivate {self ? 'my account' : username}</h2>
     <p className="muted">This removes sign-in and access, ends active sessions, and preserves document and audit records.</p>
+    {adminSelf && <p className="muted">Another active admin must remain in the workspace before you can deactivate this account.</p>}
     <form className="stack settings-form" onSubmit={submit}>
       {error && <p className="error" role="alert">{error}</p>}
       <label>Type {username} to confirm<input name="confirmation" autoComplete="off" required maxLength={80} autoFocus /></label>
@@ -99,7 +100,7 @@ export function AccountSettings({ session, onEndSession }: { session: Session; o
         <button className="primary" type="submit" disabled={pending}>Save and sign out</button>
       </form>
     </section>
-    {deactivate ? <DeactivateAccount token={session.token} self username={session.account.username}
+    {deactivate ? <DeactivateAccount token={session.token} self username={session.account.username} adminSelf={session.account.role === 'ADMIN'}
       onDone={() => onEndSession('Your account has been deactivated.')} onCancel={() => setDeactivate(false)} />
       : <section className="surface inset stack"><h2>Account removal</h2>
         <button className="secondary danger-text" type="button" onClick={() => setDeactivate(true)}>Deactivate my account</button>
