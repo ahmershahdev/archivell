@@ -137,7 +137,7 @@ def workspace(browser):
         admin.get_by_role('link', name='My account', exact=False).click()
         expect(admin.get_by_label('Current password', exact=True)).to_be_visible()
         for page in [viewer, editor, admin]:
-            page.get_by_role('button', name='Sign out').click()
+            page.get_by_role('button', name='Sign out', exact=True).click()
             expect(page.get_by_role('button', name='Sign in', exact=True)).to_be_visible()
 
 
