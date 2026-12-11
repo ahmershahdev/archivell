@@ -165,6 +165,9 @@ def verify_approvals(admin, editor, viewer):
         call("/api/documents/review-queue", token=editor, expected=403)
         pending = call("/api/documents/review-queue", token=admin)
         assert any(row["documentId"] == document["id"] and row["version"] == 2 for row in pending)
+        call(path + "/versions/2/restore", "POST", editor, expected=404)
+        call(path, "PATCH", admin, {"title": document["title"], "tags": label, "restricted": False,
+                                     "requiresApproval": False}, expected=409)
         review = path + "/versions/2/review"
         call(review, "POST", viewer, {"decision": "APPROVE"}, expected=403)
         call(review, "POST", admin, {"decision": "REQUEST_CHANGES"}, expected=400)
@@ -188,6 +191,26 @@ def verify_approvals(admin, editor, viewer):
         call(path, "DELETE", editor, expected=204)
 
 
+def verify_metadata(admin, editor, viewer, document, tag):
+    path = "/api/documents/" + document["id"]
+    today = datetime.now(timezone.utc).date()
+    query = urlencode({"tag": tag, "from": str(today - timedelta(days=1)), "to": str(today + timedelta(days=1))})
+    assert call("/api/documents?" + query, token=editor)["items"][0]["id"] == document["id"]
+    call("/api/documents?from=2026-02-03&to=2026-02-01", token=editor, expected=400)
+    call("/api/documents?page=-1", token=editor, expected=400)
+    call("/api/documents?page=10001", token=editor, expected=400)
+    call("/api/accounts", token=viewer, expected=403)
+    profiles = {entry["username"] for entry in call("/api/accounts", token=admin)}
+    assert {"admin", "editor", "viewer"} <= profiles
+    published = {"title": "Updated integration title", "tags": tag, "restricted": True}
+    assert call(path, "PATCH", editor, published)["title"] == published["title"]
+    call(path, "PATCH", editor, {**published, "requiresApproval": True}, expected=403)
+    assert call(path, "PATCH", admin, {**published, "requiresApproval": True})["requiresApproval"]
+    assert not call(path, "PATCH", admin, {**published, "requiresApproval": False})["requiresApproval"]
+    call(path + "/access/viewer", "PUT", editor, {"canEdit": True}, expected=400)
+    call(path + "/access/editor", "PUT", editor, {"canEdit": False}, expected=400)
+
+
 def main():
     verify_browser_security()
     assert call("/api/health")["status"] == "ok"
@@ -200,10 +223,12 @@ def main():
     first = f"Initial indexed file. {label}".encode()
     fields = {"title": "Integration test", "tags": label, "restricted": "true"}
     call("/api/documents", "POST", viewer, fields, ("viewer.txt", first), expected=403)
+    call("/api/documents", "POST", editor, {**fields, "title": " "}, ("initial.txt", first), expected=400)
     call("/api/documents", "POST", editor, fields, ("invalid.exe", first), expected=415)
     doc = call("/api/documents", "POST", editor, fields, ("initial.txt", first), expected=201)
     path = "/api/documents/" + doc["id"]
     try:
+        verify_metadata(admin, editor, viewer, doc, label)
         assert call(path, token=editor)["document"]["currentVersion"] == 1
         call(path, token=viewer, expected=404)
         search = "/api/documents?" + urlencode({"q": label, "tag": label, "author": "editor", "format": "txt"})
