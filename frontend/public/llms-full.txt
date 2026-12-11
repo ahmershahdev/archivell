@@ -1,31 +1,53 @@
-# Archivell
+# Archivell product reference
 
-Archivell is a self-hosted document management system for teams that need to find documents, control access, preserve revision history, review changes, and audit activity. Its name combines archive and vellum, a writing material associated with preserving records. The project began as a Software Construction and Development course project.
+> Archivell is a self-hosted document management system for preserving revision history, reviewing changes, controlling access, finding files, and auditing activity.
 
-## Document workflow
+## Project
 
-Editors and admins can upload files, add revisions, and restore previous revisions. A restore creates a revision and keeps the earlier history. For documents with approval enabled, later revisions wait for an admin to approve and publish them or request changes. An admin needs a different admin to review their own submission. Viewers continue to see the published revision during review.
+The name combines archive and vellum. Archivell began as a Software Construction and Development project at the Hyderabad Institute for Technology and Management Sciences.
 
-Uploads use a file-type allowlist, malware screening, and file-format validation. A scan failure blocks storage. SHA-256 verifies integrity on upload and download. Text extraction supports UTF-8 TXT, Markdown, CSV, JSON, text-based PDF, and DOCX. Images and scanned PDF files can be found through document metadata.
+- [Source and setup](https://github.com/ahmershahdev/archivell): Docker Compose, demo, supported workflows, and license.
+- [Architecture and data model](https://github.com/ahmershahdev/archivell/blob/main/docs/design.md): UML, persistence, and design patterns.
+- [Releases](https://github.com/ahmershahdev/archivell/releases): Versioned downloads and container installation instructions.
+- [Report a vulnerability](https://github.com/ahmershahdev/archivell/security/policy): Private security reporting instructions.
 
-## Permissions and discovery
+## Documents and reviews
 
-Admins manage accounts and can inspect the audit trail. Editors update documents according to their access. Viewers can read and download accessible documents. Restricted documents are shared through explicit account grants. Search filters include tags, owner, format, and uploaded date. Content search covers the latest accessible version. Images and scanned PDFs are searchable by metadata.
+Editors and admins can create documents and add revisions. The first upload is published immediately. Documents created in the workspace require review for later revisions by default. A restore creates a new revision while preserving history. If review is required, an admin must approve the revision before it becomes current or return it with a note. An admin's own submission requires a different admin. Viewers continue reading the published revision while review is pending.
 
-## Account lifecycle
+Documents can be shared within the workspace or restricted to explicit grants. Viewers can receive read access. Editors can also receive edit access. Admins can manage workspace accounts, review the approval queue, and read the audit log.
 
-Signed-in users can change their own username or password by verifying the current password. The server uses the account identity in the session for personal settings. Admins can deactivate another account with their own password. Deactivation ends sign-in and sessions and removes direct grants while retaining documents and audit history. The last active admin is protected against deactivation.
+Search uses PostgreSQL full-text indexing over the current published revision's extracted text along with title, tags, and owner. Filters cover format, owner, tags, and dates. Search results respect permissions and support pagination. Scanned PDFs and images are searchable by metadata.
 
-PostgreSQL prevents duplicate normalized usernames. Account changes revoke existing sessions, and the gateway applies per-IP rate limits to sign-in and account writes. Private API responses and document data are excluded from the offline cache.
+## Uploads and downloads
 
-## Architecture
+Supported file types are TXT, Markdown, CSV, JSON, PDF, DOCX, PNG, and JPEG, up to 10 MB. ClamAV screens uploads before format validation and parsing. The server rejects detected malware, malformed files, and uploads it cannot finish screening. Text extraction is bounded to the first 50 PDF pages and up to 100,000 extracted characters per document.
 
-Java 21 with Spring Boot is the core application. It applies authentication, authorization, workflow rules, transactions, versioning, and audit logging. The browser workspace uses React and TypeScript. FastAPI and Python inspect uploaded files, ClamAV screens uploads, and PostgreSQL stores files, revisions, accounts, grants, and audit records. Nginx serves the public page and API gateway. The interactive API reference is at /api-docs/ and the OpenAPI document is at /v3/api-docs.
+The API verifies SHA-256 against the processor's result and rechecks file integrity on download. PostgreSQL deduplicates file objects by SHA-256 and can compress new file objects with LZ4. Downloads preserve the original bytes.
+
+## Accounts and sessions
+
+Admins can check username availability before creating an account. PostgreSQL enforces uniqueness for normalized usernames, with retired names kept in reserve. Admins can set a future expiry for editor and viewer accounts. Existing sessions and new sign-ins are rejected at expiry.
+
+Members can change their own username or password after verifying their current password. Successful credential changes revoke all existing sessions. Deactivation removes sign-in, sessions, and direct grants while preserving document and audit history. At least one active admin is required.
+
+The API uses bearer tokens and checks their session records. The gateway rate-limits authentication and other sensitive requests. Only public offline assets are cached by the service worker. Authenticated documents and workspace state are fetched from the server.
+
+## Architecture and routes
+
+Java 21 and Spring Boot run authentication, access control, reviews, document transactions, and auditing. React and TypeScript provide the workspace. Python and FastAPI validate files and call ClamAV. PostgreSQL stores accounts, grants, documents, revisions, file objects, and audit records. Nginx serves the frontend and proxies backend requests.
+
+- /: Public product page.
+- /workspace/: Sign-in and role-aware document workspace.
+- /api/health: API readiness endpoint.
+- /api-docs/: Interactive API reference.
+- /v3/api-docs: OpenAPI JSON.
+- /llms.txt: Public documentation index.
+
+Run the project locally with Docker Compose. The default bind address is loopback. For a public application deployment, configure HTTPS, disable demo mode, and provide independent database and signing credentials. Set ARCHIVELL_SITE_URL to the public HTTPS origin before building.
 
 ## Maintainer
 
-Syed Ahmer Shah maintains Archivell. Use the support email for help or to report a security concern privately.
-
-- [Website](https://ahmershah.dev/): Maintainer's portfolio.
-- [LinkedIn](https://www.linkedin.com/in/syedahmershah): Maintainer's professional profile.
+- [Syed Ahmer Shah](https://ahmershah.dev/): Maintainer website.
+- [LinkedIn](https://www.linkedin.com/in/syedahmershah): Professional profile.
 - [support@ahmershah.dev](mailto:support@ahmershah.dev): Support and private security reports.
