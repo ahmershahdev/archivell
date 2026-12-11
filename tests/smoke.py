@@ -122,7 +122,8 @@ def verify_accounts(admin, viewer):
         assert detail["document"]["owner"] == renamed and detail["document"]["permissions"]["manage"]
         assert detail["revisions"][0]["author"] == renamed
         if os.environ.get("DMS_TEST_LAST_ADMIN") == "1":
-            call("/api/account/deactivate", "POST", admin, {"currentPassword": "AdminDemo123!"}, expected=409)
+            blocked = call("/api/account/deactivate", "POST", admin, {"currentPassword": "AdminDemo123!"}, expected=409)
+            assert "Create another admin account" in blocked["detail"]
             backup = "backupadmin" + uuid4().hex[:10]
             call("/api/accounts", "POST", admin, {**form, "username": backup, "role": "ADMIN"}, expected=201)
             backup_token = login(backup, password)
