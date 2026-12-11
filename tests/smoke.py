@@ -13,7 +13,7 @@ from uuid import uuid4
 BASE = os.environ.get("DMS_URL", "http://localhost:8080").rstrip("/")
 
 
-def call(path, method="GET", token=None, payload=None, upload=None, expected=200):
+def call(path, method="GET", token=None, payload=None, upload=None, expected=200, on_throttle=None):
     headers = {}
     body = None
     if token:
@@ -34,10 +34,18 @@ def call(path, method="GET", token=None, payload=None, upload=None, expected=200
     elif payload is not None:
         body = json.dumps(payload).encode()
         headers["Content-Type"] = "application/json"
-    try:
-        response = urlopen(Request(BASE + path, body, headers, method=method), timeout=40)
-    except HTTPError as error:
-        response = error
+    for attempt in range(4):
+        try:
+            response = urlopen(Request(BASE + path, body, headers, method=method), timeout=40)
+            break
+        except HTTPError as error:
+            response = error
+            retry_after = error.headers.get('Retry-After', '')
+            if not (on_throttle and attempt < 3 and error.code == 429 and retry_after.isdecimal()):
+                break
+            error.close()
+            on_throttle()
+            sleep(int(retry_after))
     with response:
         content = response.read()
         allowed = expected if isinstance(expected, tuple) else (expected,)

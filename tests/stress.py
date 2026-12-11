@@ -21,10 +21,16 @@ def main():
     durations = {}
     documents = []
     lock = Lock()
+    throttled = 0
+
+    def record_throttle():
+        nonlocal throttled
+        with lock:
+            throttled += 1
 
     def measured(label, path, *args, **kwargs):
         start = perf_counter()
-        result = call(path, *args, **kwargs)
+        result = call(path, *args, on_throttle=record_throttle, **kwargs)
         with lock:
             durations.setdefault(label, []).append(perf_counter() - start)
         return result
@@ -72,10 +78,11 @@ def main():
             list(pool.map(run_account, identities))
     finally:
         for path in documents:
-            call(path, 'DELETE', admin, expected=(204, 404))
-        call('/api/auth/logout', 'POST', admin, expected=204)
+            call(path, 'DELETE', admin, expected=(204, 404), on_throttle=record_throttle)
+        call('/api/auth/logout', 'POST', admin, expected=204, on_throttle=record_throttle)
 
     print(f'{len(identities)} concurrent users, 3 rounds, {sum(map(len, durations.values()))} timed requests in {perf_counter() - started:.2f}s')
+    print(f'{throttled} throttled attempts retried after Retry-After')
     for operation, samples in sorted(durations.items()):
         p95 = quantiles(samples, n=20, method='inclusive')[-1] if len(samples) > 1 else samples[0]
         print(f'{operation:17} {len(samples):3} requests  p95 {p95 * 1_000:.1f} ms')
