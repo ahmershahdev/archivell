@@ -14,6 +14,10 @@ spring:
 springdoc:
   api-docs:
     version: OPENAPI_3_0
+  swagger-ui:
+    disable-swagger-default-url: true
+    operations-sorter: alpha
+    tags-sorter: alpha
 server:
   error:
     include-message: always

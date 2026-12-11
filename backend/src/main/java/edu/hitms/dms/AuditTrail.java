@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -41,8 +42,9 @@ class AuditTrail {
 
     List<Entry> recent() {
         return db.query("""
-            SELECT id, action, actor, document_id, detail, occurred_at FROM audit_events
-            ORDER BY occurred_at DESC, id DESC LIMIT 200
+            SELECT e.id, e.action, a.login_name AS actor, e.document_id, e.detail, e.occurred_at
+            FROM audit_events e JOIN accounts a ON a.username = e.actor
+            ORDER BY e.occurred_at DESC, e.id DESC LIMIT 200
             """, (row, index) -> new Entry(row.getLong("id"), row.getString("action"),
             row.getString("actor"), row.getObject("document_id", UUID.class), row.getString("detail"),
             row.getObject("occurred_at", OffsetDateTime.class)));
@@ -51,6 +53,7 @@ class AuditTrail {
 
 @RestController
 @SecurityRequirement(name = "bearerAuth")
+@Tag(name = "Audit log")
 class AuditController {
     private final Accounts accounts;
     private final AuditTrail audit;

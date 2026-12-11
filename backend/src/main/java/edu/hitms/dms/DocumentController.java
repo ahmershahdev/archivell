@@ -5,9 +5,11 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -23,8 +25,10 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/documents")
 @SecurityRequirement(name = "bearerAuth")
+@Tag(name = "Documents and approvals")
 class DocumentController {
     record GrantRequest(@NotNull Boolean canEdit) {}
+    record ReviewRequest(@NotNull DocumentService.Decision decision, @Size(max = 1000) String note) {}
     private final DocumentService documents;
     private final Accounts accounts;
     private final FileProcessor files;
@@ -48,13 +52,19 @@ class DocumentController {
     @ResponseStatus(HttpStatus.CREATED)
     DocumentService.Summary create(@AuthenticationPrincipal Jwt jwt, @RequestParam String title,
         @RequestParam(defaultValue = "") String tags, @RequestParam(defaultValue = "false") boolean restricted,
+        @RequestParam(defaultValue = "false") boolean requiresApproval,
         @RequestPart MultipartFile file) {
         var actor = accounts.person(jwt);
         if (actor.role() == Accounts.Role.VIEWER) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         if (title.isBlank() || title.length() > 160 || tags.length() > 400) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A title of up to 160 characters and tags of up to 400 characters are allowed");
         }
-        return documents.create(actor, new DocumentService.Metadata(title, tags, restricted), files.inspect(file));
+        return documents.create(actor, new DocumentService.Metadata(title, tags, restricted, requiresApproval), files.inspect(file));
+    }
+
+    @GetMapping("/review-queue")
+    List<DocumentService.PendingReview> reviewQueue(@AuthenticationPrincipal Jwt jwt) {
+        return documents.reviewQueue(accounts.person(jwt));
     }
 
     @GetMapping("/{id}")
@@ -86,6 +96,12 @@ class DocumentController {
     @ResponseStatus(HttpStatus.CREATED)
     DocumentService.Summary restore(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable int version) {
         return documents.restore(accounts.person(jwt), id, version);
+    }
+
+    @PostMapping("/{id}/versions/{version}/review")
+    DocumentService.Summary review(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable int version,
+        @RequestBody @Valid ReviewRequest review) {
+        return documents.review(accounts.person(jwt), id, version, review.decision(), review.note());
     }
 
     @GetMapping("/{id}/versions/{version}/download")
