@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowUpRight, ChevronLeft, ChevronRight, Eye, EyeOff, FileText, FolderClosed, History,
-  LockKeyhole, LogOut, Moon, Plus, Search, ShieldCheck, SlidersHorizontal, Sun, Users, X } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, ClipboardCheck, FileText, FolderClosed, History,
+  LockKeyhole, LogOut, Moon, Plus, Search, ShieldCheck, SlidersHorizontal, Sun, Users } from 'lucide-react';
 import { dateTime, errorMessage, fileTypes, request } from './api';
-import type { Account, AuditEntry, DocumentPage, DocumentSummary, Role, Session } from './api';
+import type { Account, AuditEntry, DocumentPage, Role, Session } from './api';
 import { DocumentPanel, UploadDialog } from './DocumentPanel';
+import { Dropdown } from './Dropdown';
+import { Approvals } from './Approvals';
+import { AccountSettings, DeactivateAccount, PasswordInput } from './AccountSettings';
+import { documentPath, navigate, pages, useWorkspaceRoute, WorkspaceLink } from './routes';
 
-type View = 'documents' | 'audit' | 'accounts';
 const initialFilters = { tag: '', author: '', format: '', from: '', to: '' };
 
 function Brand() {
@@ -14,20 +17,8 @@ function Brand() {
     <strong>Archivell</strong></a>;
 }
 
-function PasswordInput({ name = 'password', autoComplete, placeholder, minLength, maxLength }: {
-  name?: string; autoComplete: string; placeholder: string; minLength?: number; maxLength?: number;
-}) {
-  const [visible, setVisible] = useState(false);
-  return <div className="password-field">
-    <label>Password<input name={name} type={visible ? 'text' : 'password'} autoComplete={autoComplete}
-      placeholder={placeholder} minLength={minLength} maxLength={maxLength} required /></label>
-    <button type="button" className="icon-button" aria-label={visible ? 'Hide password' : 'Show password'}
-      onClick={() => setVisible(!visible)}>{visible ? <EyeOff /> : <Eye />}</button>
-  </div>;
-}
-
-function SignIn({ onLogin, initialError }: { onLogin: (session: Session) => void; initialError: string }) {
-  const [error, setError] = useState(initialError);
+function SignIn({ onLogin, notice }: { onLogin: (session: Session) => void; notice: string }) {
+  const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,6 +49,7 @@ function SignIn({ onLogin, initialError }: { onLogin: (session: Session) => void
       <span className="feature-icon"><LockKeyhole size={23} /></span>
       <header><h2>Sign in</h2><p>Use your Archivell workspace account.</p></header>
       {error && <p className="error" role="alert">{error}</p>}
+      {!error && notice && <p className="panel-form" role="status">{notice}</p>}
       <label>Username<input name="username" placeholder="Enter your username" autoComplete="username" required autoFocus /></label>
       <PasswordInput autoComplete="current-password" placeholder="Enter your password" />
       <button className="primary" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
@@ -65,13 +57,12 @@ function SignIn({ onLogin, initialError }: { onLogin: (session: Session) => void
   </main>;
 }
 
-function Documents({ session }: { session: Session }) {
+function Documents({ session, documentId }: { session: Session; documentId?: string }) {
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState(initialFilters);
   const [filterOpen, setFilterOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [result, setResult] = useState<DocumentPage>();
-  const [selected, setSelected] = useState<DocumentSummary>();
   const [upload, setUpload] = useState(false);
   const [reload, setReload] = useState(0);
   const [error, setError] = useState('');
@@ -115,21 +106,24 @@ function Documents({ session }: { session: Session }) {
             placeholder={name === 'tag' ? 'e.g. finance' : name === 'author' ? 'e.g. editor' : undefined}
             onChange={event => { setFilters({ ...filters, [name]: event.target.value }); setPage(0); setLoading(true); }} />
         </label>)}
-        <label>Format<select value={filters.format} onChange={event => {
-          setFilters({ ...filters, format: event.target.value }); setPage(0); setLoading(true);
-        }}><option value="">All formats</option>{fileTypes.map(type => <option key={type} value={type}>{type.toUpperCase()}</option>)}</select></label>
+        <Dropdown label="Format" value={filters.format} options={[{ value: '', label: 'All formats' },
+          ...fileTypes.map(type => ({ value: type, label: type.toUpperCase() }))]} onChange={format => {
+          setFilters({ ...filters, format }); setPage(0); setLoading(true);
+        }} />
         <button className="plain" onClick={() => { setFilters(initialFilters); setPage(0); setLoading(true); setReload(value => value + 1); }}>Reset</button>
       </div>}
       {error ? <p role="alert" className="error inset">{error}</p> : <>
-        {result?.items.length ? <div className="table-scroll" aria-busy={loading}><table>
+        {result?.items.length ? <div className="table-scroll" aria-busy={loading}><table className="records">
           <thead><tr><th>Document</th><th>Owner</th><th>Version</th><th>Updated</th><th>Access</th></tr></thead>
           <tbody>{result.items.map(doc => <tr key={doc.id}>
-            <td><button className="document-link" onClick={() => setSelected(doc)}>
+            <td><WorkspaceLink className="document-link" href={documentPath(doc.id, doc.title)}>
               <span className="file-icon"><FileText size={19} /></span>
               <span><strong>{doc.title}</strong><small>{[doc.format.toUpperCase(), doc.tags].filter(Boolean).join(' · ')}</small></span>
-            </button></td>
-            <td>{doc.owner}</td><td><span className="pill">v{doc.currentVersion}</span></td><td>{dateTime(doc.updatedAt)}</td>
-            <td>{doc.restricted ? <span className="access-label"><LockKeyhole size={14} />Restricted</span> : 'Workspace'}</td>
+            </WorkspaceLink></td>
+            <td data-label="Owner">{doc.owner}</td><td data-label="Version"><span className="pill">v{doc.currentVersion}</span></td>
+            <td data-label="Updated">{dateTime(doc.updatedAt)}</td>
+            <td data-label="Access">{doc.restricted
+              ? <span className="pill pill-private"><LockKeyhole size={12} />Restricted</span> : <span className="pill">Workspace</span>}</td>
           </tr>)}</tbody>
         </table></div> : <div className="empty" role="status">
           <span className="feature-icon"><FolderClosed size={25} /></span>
@@ -147,10 +141,12 @@ function Documents({ session }: { session: Session }) {
       </>}
     </section>
     {upload && <UploadDialog token={session.token} onClose={() => setUpload(false)} onCreated={doc => {
-      setUpload(false); setSelected(doc); refresh();
+      setUpload(false); navigate(documentPath(doc.id, doc.title)); refresh();
     }} />}
-    {selected && <DocumentPanel key={selected.id} token={session.token} id={selected.id}
-      onClose={() => setSelected(undefined)} onChanged={refresh} />}
+    {documentId && <DocumentPanel key={documentId} token={session.token} id={documentId}
+      account={session.account}
+      onClose={() => navigate(pages.documents)} onChanged={refresh}
+      onResolved={doc => navigate(documentPath(doc.id, doc.title), true)} />}
   </>;
 }
 
@@ -163,21 +159,45 @@ function Audit({ token }: { token: string }) {
       .catch(error => { if (!controller.signal.aborted) setError(errorMessage(error)); });
     return () => controller.abort();
   }, [token]);
-  return <><header className="page-heading"><div><h1>Audit trail</h1><p>Review the 200 most recent workspace events.</p></div></header>
+  return <><header className="page-heading"><div><h1>Audit log</h1><p>Review the 200 most recent workspace events.</p></div></header>
     <section className="surface">
       {error ? <p className="error inset" role="alert">{error}</p> : entries?.length
-        ? <div className="table-scroll"><table><thead><tr><th>Action</th><th>Account</th><th>Details</th><th>Time</th></tr></thead>
-          <tbody>{entries.map(entry => <tr key={entry.id}><td className="action">{entry.action.toLowerCase().replaceAll('_', ' ')}</td>
-            <td>{entry.actor}</td><td>{entry.detail || '—'}{entry.documentId && <small className="audit-id">{entry.documentId}</small>}</td>
-            <td>{dateTime(entry.occurredAt)}</td></tr>)}</tbody></table></div>
+        ? <div className="table-scroll"><table className="records"><thead><tr><th>Action</th><th>Account</th><th>Details</th><th>Time</th></tr></thead>
+          <tbody>{entries.map(entry => <tr key={entry.id}><td><span className="pill action">{entry.action.toLowerCase().replaceAll('_', ' ')}</span></td>
+            <td data-label="Account">{entry.actor}</td><td data-label="Details">{entry.detail || '—'}
+              {entry.documentId && <details className="audit-id"><summary>Document ID</summary>{entry.documentId}</details>}</td>
+            <td data-label="Time">{dateTime(entry.occurredAt)}</td></tr>)}</tbody></table></div>
         : <p className="inset" role="status">{entries ? 'No activity yet.' : 'Loading activity…'}</p>}
     </section></>;
 }
 
-function Accounts({ token }: { token: string }) {
+function Accounts({ session }: { session: Session }) {
+  const { token } = session;
   const [accounts, setAccounts] = useState<Account[]>();
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
+  const [role, setRole] = useState<Role>('VIEWER');
+  const [selected, setSelected] = useState<string>();
+  const [notice, setNotice] = useState('');
+  const [username, setUsername] = useState('');
+  const [check, setCheck] = useState<{ name: string; available?: boolean }>();
+  const normalized = username.trim().toLowerCase();
+  const validUsername = /^[a-z0-9][a-z0-9_.-]{2,79}$/.test(normalized);
+  const availability = check?.name === normalized ? check : undefined;
+  useEffect(() => {
+    if (!validUsername) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      request<{ available: boolean }>(`/accounts/availability?username=${encodeURIComponent(normalized)}`,
+        token, { signal: controller.signal })
+        .then(result => setCheck({ name: normalized, available: result.available }))
+        .catch(() => { if (!controller.signal.aborted) setCheck({ name: normalized }); });
+    }, 350);
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [normalized, token, validUsername]);
   useEffect(() => {
     const controller = new AbortController();
     request<Account[]>('/accounts', token, { signal: controller.signal }).then(setAccounts)
@@ -192,9 +212,15 @@ function Accounts({ token }: { token: string }) {
     setError('');
     setPending(true);
     try {
+      if (data.expiresAt) data.expiresAt = new Date(String(data.expiresAt)).toISOString();
+      else delete data.expiresAt;
       const account = await request<Account>('/accounts', token, { method: 'POST', body: JSON.stringify(data) });
       setAccounts(previous => [...(previous ?? []), account].sort((a, b) => a.username.localeCompare(b.username)));
       form.reset();
+      setUsername('');
+      setCheck(undefined);
+      setRole('VIEWER');
+      setNotice(`${account.username} was created.`);
     } catch (error) {
       setError(errorMessage(error));
     } finally {
@@ -207,22 +233,45 @@ function Accounts({ token }: { token: string }) {
       <h2>Add an account</h2>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="account-form">
-        <label>Username<input name="username" placeholder="Choose a username" minLength={3} maxLength={80} required /></label>
+        <label>Username<input name="username" placeholder="Choose a username" minLength={3} maxLength={80}
+          value={username} onChange={event => setUsername(event.target.value)}
+          aria-describedby="username-availability" autoComplete="off" required />
+          <small id="username-availability" role="status">{!username || !validUsername
+            ? 'Use 3–80 letters, numbers, dots, dashes or underscores.'
+            : !availability ? 'Checking username…'
+            : availability.available === true ? 'Username available.'
+            : availability.available === false ? 'Username already in use or reserved.'
+            : 'Will check availability when you submit.'}</small></label>
         <PasswordInput minLength={10} maxLength={72} autoComplete="new-password" placeholder="At least 10 characters" />
-        <label>Role<select name="role">{(['VIEWER', 'EDITOR', 'ADMIN'] as Role[]).map(role => <option value={role} key={role}>{role}</option>)}</select></label>
-        <button className="primary" disabled={pending || !accounts}><Plus />Add account</button>
+        <Dropdown label="Role" name="role" value={role} onChange={value => setRole(value as Role)}
+          options={[{ value: 'VIEWER', label: 'Viewer' }, { value: 'EDITOR', label: 'Editor' }, { value: 'ADMIN', label: 'Admin' }]} />
+        {role !== 'ADMIN' && <label>Access expires (optional)<input name="expiresAt" type="datetime-local" />
+          <small>Uses your device’s local time.</small></label>}
+        <button className="primary" type="submit" disabled={pending || !accounts || !validUsername || availability?.available === false}><Plus />Add account</button>
       </div>
     </form></section>
-    <section className="surface table-scroll"><table><thead><tr><th>Username</th><th>Role</th></tr></thead>
+    {selected && <DeactivateAccount key={selected} token={token} username={selected} self={false}
+      onCancel={() => setSelected(undefined)} onDone={() => {
+        setAccounts(current => current?.filter(account => account.username !== selected));
+        setNotice(`${selected} was deactivated.`);
+        setSelected(undefined);
+      }} />}
+    {notice && <p className="inset" role="status">{notice}</p>}
+    <section className="surface table-scroll"><table className="records"><thead><tr><th>Username</th><th>Role</th><th>Expires</th><th>Account access</th></tr></thead>
       <tbody>{accounts?.map(account => <tr key={account.username}><td>{account.username}</td>
-        <td><span className="pill">{account.role.toLowerCase()}</span></td></tr>)}</tbody></table></section></>;
+        <td data-label="Role"><span className={`pill pill-${account.role.toLowerCase()}`}>{account.role.toLowerCase()}</span></td>
+        <td data-label="Expires">{account.expiresAt ? dateTime(account.expiresAt) : 'No expiry'}</td>
+        <td data-label="Access">{account.username === session.account.username
+          ? <WorkspaceLink className="plain" href={pages.settings}>My account</WorkspaceLink>
+          : <button className="plain danger-text" type="button" onClick={() => setSelected(account.username)}
+            aria-label={`Deactivate ${account.username}`}>Deactivate</button>}</td></tr>)}</tbody></table></section></>;
 }
 
 export default function App() {
   const [session, setSession] = useState<Session>();
   const [expired, setExpired] = useState('');
-  const [view, setView] = useState<View>('documents');
-  const [signOutError, setSignOutError] = useState('');
+  const { view, id, path } = useWorkspaceRoute();
+  const [signingOut, setSigningOut] = useState(false);
   const [dark, setDark] = useState(() => {
     const saved = localStorage.getItem('archivell-theme');
     return saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -236,22 +285,32 @@ export default function App() {
     function expire() {
       setExpired('Your session expired. Sign in again.');
       setSession(undefined);
-      setView('documents');
     }
     window.addEventListener('dms-session-expired', expire);
     return () => window.removeEventListener('dms-session-expired', expire);
   }, []);
 
-  if (!session) return <SignIn initialError={expired} onLogin={value => { setExpired(''); setSession(value); }} />;
+  if (!session) return <SignIn notice={expired} onLogin={value => {
+    if (view === 'documents' && !id) navigate(pages.documents, true);
+    setExpired(''); setSession(value);
+  }} />;
+
+  function endSession(message: string) {
+    setSession(undefined);
+    setExpired(message);
+    navigate('/workspace/', true);
+  }
 
   async function signOut(token: string) {
+    setSigningOut(true);
+    let message = '';
     try {
-      await request('/auth/logout', token, { method: 'POST' });
-      setSession(undefined);
-      setView('documents');
-      setSignOutError('');
-    } catch (error) {
-      setSignOutError(errorMessage(error));
+      await request('/auth/logout', token, { method: 'POST', signal: AbortSignal.timeout(4000) });
+    } catch {
+      message = 'Signed out on this device. The server session could not be reached.';
+    } finally {
+      endSession(message);
+      setSigningOut(false);
     }
   }
 
@@ -259,31 +318,39 @@ export default function App() {
     <aside className="sidebar">
       <Brand />
       <nav aria-label="Workspace">
-        <button className={view === 'documents' ? 'selected' : ''} aria-current={view === 'documents' ? 'page' : undefined}
-          onClick={() => setView('documents')}><FolderClosed />Documents</button>
+        <WorkspaceLink className={view === 'documents' ? 'selected' : ''} aria-current={view === 'documents' ? 'page' : undefined}
+          href={pages.documents}><FolderClosed />Documents</WorkspaceLink>
         {session.account.role === 'ADMIN' && <>
-          <button className={view === 'audit' ? 'selected' : ''} aria-current={view === 'audit' ? 'page' : undefined}
-            onClick={() => setView('audit')}><History />Audit trail</button>
-          <button className={view === 'accounts' ? 'selected' : ''} aria-current={view === 'accounts' ? 'page' : undefined}
-            onClick={() => setView('accounts')}><Users />Accounts</button>
+          <WorkspaceLink className={view === 'approvals' ? 'selected' : ''} aria-current={view === 'approvals' ? 'page' : undefined}
+            href={pages.approvals}><ClipboardCheck />Approvals</WorkspaceLink>
+          <WorkspaceLink className={view === 'audit' ? 'selected' : ''} aria-current={view === 'audit' ? 'page' : undefined}
+            href={pages.audit}><History />Audit log</WorkspaceLink>
+          <WorkspaceLink className={view === 'accounts' ? 'selected' : ''} aria-current={view === 'accounts' ? 'page' : undefined}
+            href={pages.accounts}><Users />Accounts</WorkspaceLink>
         </>}
       </nav>
-      <div className="sidebar-bottom"><a href="/swagger-ui/index.html" target="_blank" rel="noreferrer"><ArrowUpRight size={16} />API documentation</a>
-        <div className="account-chip"><span className="avatar">{session.account.username.slice(0, 2).toUpperCase()}</span>
-          <span><strong>{session.account.username}</strong><small>{session.account.role.toLowerCase()}</small></span>
-          <button className="icon-button" onClick={() => void signOut(session.token)} aria-label="Sign out" title="Sign out"><LogOut size={18} /></button>
-        </div>
+      <div className="sidebar-bottom"><a href="/api-docs/" target="_blank" rel="noreferrer"><ArrowUpRight size={16} />API documentation</a>
       </div>
     </aside>
     <main className="main">
-      <div className="topline"><span>Workspace</span><button className="icon-button" title={dark ? 'Use light theme' : 'Use dark theme'}
+      <div className="topline"><div className="workspace-identity"><span className="avatar">{session.account.username.slice(0, 2).toUpperCase()}</span>
+        <WorkspaceLink className="profile-link" href={pages.settings} aria-current={view === 'settings' ? 'page' : undefined}>
+          <strong>{session.account.username}</strong><small>My account</small>
+        </WorkspaceLink><span className={`pill pill-${session.account.role.toLowerCase()}`}>{session.account.role.toLowerCase()}</span>
+      </div><div className="workspace-actions"><button className="icon-button" title={dark ? 'Use light theme' : 'Use dark theme'}
         aria-label={dark ? 'Use light theme' : 'Use dark theme'} onClick={() => {
           localStorage.setItem('archivell-theme', dark ? 'light' : 'dark'); setDark(!dark);
-        }}>{dark ? <Sun /> : <Moon />}</button></div>
-      {signOutError && <div className="error" role="alert">{signOutError}<button aria-label="Dismiss error" onClick={() => setSignOutError('')}><X size={16} /></button></div>}
-      {view === 'documents' && <Documents session={session} />}
-      {view === 'audit' && <Audit token={session.token} />}
-      {view === 'accounts' && <Accounts token={session.token} />}
+        }}>{dark ? <Sun /> : <Moon />}</button>
+      <button className="secondary sign-out" disabled={signingOut} onClick={() => void signOut(session.token)}>
+        <LogOut />{signingOut ? 'Signing out…' : 'Sign out'}</button></div></div>
+      {view === 'documents' && <Documents session={session} documentId={id} />}
+      {view === 'audit' && session.account.role === 'ADMIN' && <Audit token={session.token} />}
+      {view === 'accounts' && session.account.role === 'ADMIN' && <Accounts session={session} />}
+      {view === 'settings' && <AccountSettings session={session} onEndSession={endSession} />}
+      {view === 'approvals' && session.account.role === 'ADMIN' && <Approvals session={session} />}
+      {view !== 'documents' && view !== 'settings' && (session.account.role !== 'ADMIN' || ![pages.audit, pages.accounts, pages.approvals].some(page => page === path)) &&
+        <section className="surface empty"><h1>Page unavailable</h1><p>This page may have moved or require a different role.</p>
+          <WorkspaceLink className="plain" href={pages.documents}>Back to documents</WorkspaceLink></section>}
     </main>
   </div>;
 }

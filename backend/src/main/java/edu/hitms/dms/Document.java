@@ -15,6 +15,7 @@ class Document {
     String tags;
     String owner;
     boolean restricted;
+    boolean requiresApproval;
     boolean deleted;
     int currentVersion;
     OffsetDateTime createdAt;

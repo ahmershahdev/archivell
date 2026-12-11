@@ -1,4 +1,6 @@
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -21,11 +23,36 @@ export default defineConfig({
       },
       generateBundle() {
         const emit = (fileName: string, source: string) => this.emitFile({ type: 'asset', fileName, source });
+        const worker = readFileSync(new URL('./offline-worker.js', import.meta.url), 'utf8');
+        const hash = createHash('sha256').update(worker);
+        for (const asset of ['offline.html', 'offline.js', 'site.css', 'archivell.svg']) {
+          hash.update(readFileSync(new URL(`./public/${asset}`, import.meta.url)));
+        }
+        emit('offline-worker.js', worker.replace('%%BUILD_ID%%', hash.digest('hex').slice(0, 16)));
         emit('robots.txt', configuredUrl
           ? `User-agent: *\nDisallow: /api/\nDisallow: /swagger-ui/\nDisallow: /v3/api-docs\nSitemap: ${site.origin}/sitemap.xml\n`
           : 'User-agent: *\nDisallow: /\n');
         emit('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${site.origin}/</loc></url></urlset>\n`);
-        emit('llms.txt', `# Archivell\n\n> Self-hosted document management with version history, access control, search, and an audit trail.\n\n## Documentation\n\n- [Product overview](${site.origin}/)\n- [Full product reference](${site.origin}/llms-full.txt)\n`);
+        emit('llms.txt', [
+          '# Archivell',
+          '',
+          '> Self-hosted document management with version history, approvals, access control, search, and an audit log.',
+          '',
+          'Java 21 and Spring Boot run the core application. Workspace records and files require authenticated access.',
+          '',
+          '## Documentation',
+          '',
+          `- [Product overview](${site.origin}/): Features, workflow, and project architecture.`,
+          `- [Full product reference](${site.origin}/llms-full.txt): Roles, revision behavior, account safeguards, and deployment components.`,
+          `- [API reference](${site.origin}/api-docs/): Interactive OpenAPI reference for the application.`,
+          '',
+          '## Maintainer',
+          '',
+          '- [Syed Ahmer Shah](https://ahmershah.dev/): Archivell maintainer.',
+          '- [LinkedIn](https://www.linkedin.com/in/syedahmershah): Maintainer profile.',
+          '- [support@ahmershah.dev](mailto:support@ahmershah.dev): Support and private security reports.',
+          '',
+        ].join('\n'));
       },
     },
   ],

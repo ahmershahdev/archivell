@@ -1,13 +1,14 @@
 export type Role = 'ADMIN' | 'EDITOR' | 'VIEWER';
-export type Account = { username: string; role: Role };
+export type Account = { username: string; role: Role; expiresAt: string | null };
 export type Session = { token: string; account: Account };
 export type Permissions = { read: boolean; edit: boolean; manage: boolean };
-export type Metadata = { title: string; tags: string; restricted: boolean };
+export type Metadata = { title: string; tags: string; restricted: boolean; requiresApproval?: boolean };
 export type DocumentSummary = Metadata & {
   id: string;
   owner: string;
   format: string;
   currentVersion: number;
+  requiresApproval: boolean;
   updatedAt: string;
   permissions: Permissions;
 };
@@ -21,7 +22,12 @@ export type Revision = {
   author: string;
   createdAt: string;
   restoredFrom: number | null;
+  status: 'PUBLISHED' | 'PENDING' | 'CHANGES_REQUESTED';
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
 };
+export type PendingReview = { documentId: string; title: string; version: number; author: string; submittedAt: string };
 export type Grant = { username: string; canEdit: boolean };
 export type DocumentDetail = { document: DocumentSummary; revisions: Revision[]; grants: Grant[] };
 export type DocumentPage = { items: DocumentSummary[]; hasMore: boolean };
@@ -44,12 +50,12 @@ export async function request<T>(path: string, token = '', options: RequestInit 
   const headers = new Headers(options.headers);
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (typeof options.body === 'string') headers.set('Content-Type', 'application/json');
-  const response = await fetch(`/api${path}`, { ...options, headers, cache: 'no-store' });
+  const response = await fetch(`/api${path}`, { ...options, headers, cache: 'no-store', credentials: 'omit' });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     if (response.status === 401 && token) window.dispatchEvent(new Event('dms-session-expired'));
     const fallback = response.status === 413 ? 'The file exceeds 10 MB.'
-      : response.status === 429 ? 'Too many sign-in attempts. Try again in a minute.'
+      : response.status === 429 ? 'Too many requests. Try again shortly.'
       : response.statusText;
     throw new ApiError(response.status, body.message || body.detail || fallback || 'Request failed.');
   }
@@ -59,7 +65,7 @@ export async function request<T>(path: string, token = '', options: RequestInit 
 
 export async function download(token: string, id: string, revision: Revision) {
   const response = await fetch(`/api/documents/${id}/versions/${revision.version}/download`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}` }, credentials: 'omit',
   });
   if (response.status === 401) window.dispatchEvent(new Event('dms-session-expired'));
   if (!response.ok) throw new Error('Download failed.');
