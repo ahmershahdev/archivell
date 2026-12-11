@@ -105,6 +105,7 @@ def workspace(browser):
         })
         revision.get_by_role('button', name='Submit for approval').click()
         expect(revision.get_by_text('Version 2', exact=True)).to_be_visible()
+        revision.get_by_role('button', name='Close', exact=True).click()
 
         admin.get_by_role('link', name='Approvals').click()
         admin.get_by_role('link', name=document_name).click()
