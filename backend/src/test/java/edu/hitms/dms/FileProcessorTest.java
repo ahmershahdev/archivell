@@ -7,6 +7,8 @@ import static org.mockito.Mockito.*;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -95,6 +97,15 @@ class FileProcessorTest {
         server.createContext("/inspect", exchange -> exchange.close());
         assertFailure(upload("notes.txt", BYTES), 503,
             "File processor is temporarily unavailable. Try again shortly.");
+    }
+
+    @Test
+    void failsInsteadOfAcceptingUnverifiedBytesIfTheDigestProviderIsUnavailable() {
+        try (var digest = mockStatic(MessageDigest.class)) {
+            digest.when(() -> MessageDigest.getInstance("SHA-256")).thenThrow(new NoSuchAlgorithmException());
+            var error = assertThrows(IllegalStateException.class, () -> FileProcessor.sha256(BYTES));
+            assertInstanceOf(NoSuchAlgorithmException.class, error.getCause());
+        }
     }
 
     private static MultipartFile upload(String name, byte[] bytes) {
