@@ -27,7 +27,7 @@ jobs:
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | select(.filename | test("(^|/)package-lock\\.json$|\\.(png|jpg|jpeg|ico|webp|pdf)$";"i") | not) | .changes' > "$RUNNER_TEMP/pr-lines.txt"
           awk '{ total += $1 } END { print total+0 " changed lines"; exit(total > 450) }' "$RUNNER_TEMP/pr-lines.txt"
   build-and-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -38,12 +38,28 @@ jobs:
         run: |
           python -m pip install -r processor/requirements-test.txt
           python -m pytest -q processor
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install --only-binary=:all: -r tests/requirements.txt
+          python -m playwright install --with-deps chromium
       - name: Build and start stack
         run: docker compose up --build -d
       - name: Verify document workflows
         run: |
           timeout 240 bash -c 'until curl -fsS http://localhost:8080/api/health && docker compose exec -T scanner clamdscan --ping 1 >/dev/null 2>&1; do sleep 5; done'
           DMS_VERIFY_RATE_LIMITS=1 python tests/smoke.py
+      - name: Verify browser workflows
+        run: |
+          docker compose restart web
+          timeout 45 bash -c 'until curl -fsS http://localhost:8080/api/health; do sleep 2; done'
+          python tests/browser.py
+      - name: Verify database query plans and compression
+        run: docker compose exec -T db psql -U dms -d dms < tests/database.sql
+      - name: Verify concurrent user workflows
+        run: |
+          docker compose restart web
+          timeout 45 bash -c 'until curl -fsS http://localhost:8080/api/health; do sleep 2; done'
+          python tests/stress.py
       - name: Show service log on failure
         if: failure()
         run: docker compose logs --tail 70
