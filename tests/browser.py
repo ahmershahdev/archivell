@@ -100,8 +100,10 @@ def workspace(browser):
         role.click()
         admin.get_by_role('option', name='Viewer', exact=True).click()
         expect(expiry).to_be_visible()
+        role_top = role.bounding_box()['y']
         username.fill('ADMIN')
         expect(admin.get_by_text('Username already in use or reserved.')).to_be_visible()
+        assert abs(role.bounding_box()['y'] - role_top) < 1
         expect(admin.get_by_role('button', name='Add account')).to_be_disabled()
         name = 'browser' + uuid4().hex[:12]
         username.fill(name)
