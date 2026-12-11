@@ -7,7 +7,7 @@ Archivell combines **archive** and **vellum**. It is a self-hosted document mana
 | Layer | Technology |
 | --- | --- |
 | Browser and gateway | React, TypeScript, Vite, Nginx |
-| Application API | Java 21, Spring Boot 3, Spring Security, Spring Data JPA, Maven |
+| Application API | Java 21, Spring Boot 4, Spring Security, Spring Data JPA, Maven |
 | File processor | Python 3.12, FastAPI, ClamAV |
 | Data and file storage | PostgreSQL 17, Flyway |
 | API reference | OpenAPI 3.0 and Swagger UI |
